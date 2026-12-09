@@ -14,6 +14,8 @@ class IdeaRecord:
     id: str
     title: str
     tags: list[str] = field(default_factory=list)
+    description: str = ""
+    priority: str | None = None
 
 
 class NotFound(Exception):

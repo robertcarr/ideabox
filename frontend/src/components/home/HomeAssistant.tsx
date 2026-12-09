@@ -66,7 +66,16 @@ export function HomeAssistant({ data, featuredIdea, onOpenIdea }: Props) {
         </Stack>
 
         <Box aria-live="polite">
-          {assistant.busy && <LinearProgress aria-label="Thinking" />}
+          {assistant.busy && (
+            <Stack spacing={1}>
+              <LinearProgress aria-label="Thinking" />
+              {assistant.usesAi && (
+                <Typography variant="body2" color="text.secondary">
+                  Reading your ideas… this can take a few seconds.
+                </Typography>
+              )}
+            </Stack>
+          )}
           {assistant.error && (
             <Alert severity="error" role="alert">
               {assistant.error}
@@ -82,11 +91,32 @@ export function HomeAssistant({ data, featuredIdea, onOpenIdea }: Props) {
                   You asked: {assistant.asked}
                 </Typography>
               )}
-              <Box component="ul" sx={{ m: 0, pl: 2.5, typography: 'body1', '& li': { mb: 0.5 } }}>
-                {assistant.answer.points.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </Box>
+              {assistant.answer.blocks ? (
+                <Stack spacing={1}>
+                  {assistant.answer.blocks.map((b, i) =>
+                    b.type === 'paragraph' ? (
+                      <Typography key={i} sx={{ whiteSpace: 'pre-wrap' }}>
+                        {b.text}
+                      </Typography>
+                    ) : (
+                      <Box key={i} component="ul" sx={{ m: 0, pl: 2.5, typography: 'body1', '& li': { mb: 0.5 } }}>
+                        {b.items.map((item, j) => (
+                          <li key={j}>{item}</li>
+                        ))}
+                      </Box>
+                    ),
+                  )}
+                  <Typography variant="caption" color="text.secondary">
+                    Answered by AI from what is on your desks. Check anything important.
+                  </Typography>
+                </Stack>
+              ) : (
+                <Box component="ul" sx={{ m: 0, pl: 2.5, typography: 'body1', '& li': { mb: 0.5 } }}>
+                  {assistant.answer.points.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </Box>
+              )}
               {assistant.answer.ideaIds.length > 0 && (
                 <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
                   {assistant.answer.ideaIds.slice(0, 4).map((id) => (

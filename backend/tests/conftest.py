@@ -42,3 +42,18 @@ def ddb_table(monkeypatch):
             ],
         )
         yield ddb
+
+
+@pytest.fixture
+def api(ddb_table, monkeypatch):
+    """The API Lambda module, reloaded with test settings and the moto table."""
+    monkeypatch.setenv("STAGE", "test")
+    monkeypatch.setenv("TABLE_NAME", "ideaboard-test")
+    monkeypatch.setenv("POWERTOOLS_TRACE_DISABLED", "true")
+    import importlib
+
+    import api.app as module
+
+    module = importlib.reload(module)
+    module.get_store.cache_clear()
+    return module

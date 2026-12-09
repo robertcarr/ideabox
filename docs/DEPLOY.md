@@ -84,3 +84,10 @@ Their style is code: `infra/ideaboard_infra/login_branding/`.
 - Colours follow `frontend/src/theme/tokens.ts` (keep the two in step). The logo shows the product name (`ideaboard:appName`); the favicon is `frontend/public/favicon.svg`.
 - `cognito_default_settings.json` is Cognito's own full default style, read back with `aws cognito-idp describe-managed-login-branding-by-client --return-merged-resources`. Changes are overrides on it, and an override for a key it lacks fails the build, because Cognito silently ignores unknown keys.
 - Cognito rules: logos at most 4:1 wide, at most 2 MB per request. Changing the style replaces it (delete first), so the pages show Cognito's default look for a second or two during a deploy.
+
+## The AI assistant (Claude on Amazon Bedrock)
+
+- **Model access:** Anthropic models must be enabled once per AWS account, by the account owner: Bedrock console › Model access › Anthropic (a short use-case form). Until then questions end with "The assistant could not answer just now", and the assistant's log shows an access error.
+- **Model:** `ideaboard:aiModel` in `infra/Pulumi.<stage>.yaml` (default `anthropic.claude-haiku-5-5`), with `ideaboard:aiFallbackModel` (default `anthropic.claude-sonnet-5-5`) used when the model declines a request. `ideaboard:aiDailyQuestions` sets the per-person daily limit (default 50). Change them with `pulumi config set` and redeploy.
+- **Cost:** every question's token use is logged by the `assistant` Lambda (`"Answered"` lines with `usage`) and stored with the question for 30 days.
+

@@ -10,20 +10,6 @@ DANA = {"sub": "dana"}
 SAM = {"sub": "sam"}
 
 
-@pytest.fixture
-def api(ddb_table, monkeypatch):
-    monkeypatch.setenv("STAGE", "test")
-    monkeypatch.setenv("TABLE_NAME", "ideaboard-test")
-    monkeypatch.setenv("POWERTOOLS_TRACE_DISABLED", "true")
-    import importlib
-
-    import api.app as module
-
-    module = importlib.reload(module)
-    module.get_store.cache_clear()
-    return module
-
-
 def req(api, method, path, body=None, who=DANA):
     event = http_event(path, method=method, claims=who)
     if body is not None:

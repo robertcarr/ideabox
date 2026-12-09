@@ -300,11 +300,23 @@ class DeskStore:
     # ---- Repository interface (used by MCP and the AI tools) ------------------------------
 
     def list_ideas(self, user_id: str) -> list[IdeaRecord]:
-        return [IdeaRecord(id=i["id"], title=i["title"], tags=i["tags"]) for i in self.list_idea_dicts(user_id)]
+        return [
+            IdeaRecord(
+                id=i["id"], title=i["title"], tags=i["tags"], description=i["description"], priority=i.get("priority")
+            )
+            for i in self.list_idea_dicts(user_id)
+        ]
 
     def get_idea(self, user_id: str, idea_id: str) -> IdeaRecord:
         rec = self._idea_record(user_id, idea_id)
-        return IdeaRecord(id=rec["id"], title=rec["title"], tags=list(rec.get("tags") or []))
+        out = self._idea_out(rec)
+        return IdeaRecord(
+            id=out["id"],
+            title=out["title"],
+            tags=out["tags"],
+            description=out["description"],
+            priority=out.get("priority"),
+        )
 
     def list_items(self, user_id: str, idea_id: str) -> list[dict[str, Any]]:
         return self.list_item_dicts(user_id, idea_id)

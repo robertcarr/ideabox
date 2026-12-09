@@ -161,29 +161,66 @@ def test_cors_allows_only_the_app_and_local_dev():
     assert api["corsConfiguration"]["allowOrigins"] == ["http://localhost:5173", "https://dev.d1234.amplifyapp.com"]
 
 
-def test_lambda_runs_on_arm64_with_tracing_encrypted_env_and_json_logs():
-    fn = one(synth(), "aws:lambda/function:Function")
-    assert fn["architectures"] == ["arm64"]
-    assert fn["runtime"] == "python3.12"
-    assert fn["tracingConfig"] == {"mode": "Active"}
-    assert fn["kmsKeyArn"].startswith("arn:")
-    assert fn["loggingConfig"]["logFormat"] == "JSON"
-    assert fn["environment"]["variables"]["STAGE"] == "dev"
-    assert len(fn["layers"]) == 1
+def lambdas(resources) -> dict[str, dict]:
+    return {f.inputs["name"]: f.inputs for f in of_type(resources, "aws:lambda/function:Function")}
 
 
-def test_lambda_role_has_no_wildcard_resources():
+def policy_of(resources, fn: str) -> dict:
     import json
 
-    policy = json.loads(one(synth(), "aws:iam/rolePolicy:RolePolicy")["policy"])
-    for statement in policy["Statement"]:
-        resources = statement["Resource"] if isinstance(statement["Resource"], list) else [statement["Resource"]]
-        assert "*" not in resources
+    found = [r for r in of_type(resources, "aws:iam/rolePolicy:RolePolicy") if r.name == f"ideaboard-dev-{fn}-policy"]
+    assert len(found) == 1
+    return json.loads(found[0].inputs["policy"])
+
+
+def test_lambdas_run_on_arm64_with_tracing_encrypted_env_and_json_logs():
+    fns = lambdas(synth())
+    assert set(fns) == {"ideaboard-dev-api", "ideaboard-dev-assistant"}
+    for fn in fns.values():
+        assert fn["architectures"] == ["arm64"]
+        assert fn["runtime"] == "python3.12"
+        assert fn["tracingConfig"] == {"mode": "Active"}
+        assert fn["kmsKeyArn"].startswith("arn:")
+        assert fn["loggingConfig"]["logFormat"] == "JSON"
+        assert fn["environment"]["variables"]["STAGE"] == "dev"
+        assert len(fn["layers"]) == 1
+
+
+def test_assistant_uses_the_configured_claude_model_and_outlasts_api_gateway():
+    fns = lambdas(synth(ai_model="anthropic.claude-sonnet-5-5"))
+    assistant, api = fns["ideaboard-dev-assistant"], fns["ideaboard-dev-api"]
+    assert assistant["environment"]["variables"]["AI_MODEL"] == "anthropic.claude-sonnet-5-5"
+    assert assistant["timeout"] > 30 >= api["timeout"]
+    assert api["environment"]["variables"]["ASSISTANT_FUNCTION"] == "ideaboard-dev-assistant"
+    assert lambdas(synth())["ideaboard-dev-assistant"]["environment"]["variables"]["AI_MODEL"] == (
+        "anthropic.claude-haiku-5-5"
+    )
+
+
+def test_only_the_assistant_can_call_bedrock_and_only_the_api_can_start_it():
+    resources = synth()
+    assistant = [a for st in policy_of(resources, "assistant")["Statement"] for a in st["Action"]]
+    api = [a for st in policy_of(resources, "api")["Statement"] for a in st["Action"]]
+    assert "bedrock-mantle:CreateInference" in assistant and "lambda:InvokeFunction" not in assistant
+    assert "lambda:InvokeFunction" in api and not any(a.startswith("bedrock") for a in api)
+    bedrock = next(
+        st for st in policy_of(resources, "assistant")["Statement"] if "bedrock-mantle:CreateInference" in st["Action"]
+    )
+    assert bedrock["Resource"] == f"arn:aws:bedrock-mantle:us-west-2:{DEV}:*"
+
+
+def test_lambda_roles_have_no_wildcard_resources():
+    import json
+
+    for policy in (json.loads(r.inputs["policy"]) for r in of_type(synth(), "aws:iam/rolePolicy:RolePolicy")):
+        for statement in policy["Statement"]:
+            resources = statement["Resource"] if isinstance(statement["Resource"], list) else [statement["Resource"]]
+            assert "*" not in resources
 
 
 def test_every_log_group_is_encrypted_with_retention():
     groups = of_type(synth(), "aws:cloudwatch/logGroup:LogGroup")
-    assert len(groups) == 2
+    assert len(groups) == 3  # api, assistant, API Gateway access logs
     for g in groups:
         assert g.inputs["kmsKeyId"].startswith("arn:")
         assert g.inputs["retentionInDays"] == 30
@@ -221,7 +258,7 @@ def test_product_name_reaches_people_but_not_resource_names():
     pool = one(resources, "aws:cognito/userPool:UserPool")
     assert pool["verificationMessageTemplate"]["emailSubject"] == "Your Sparkpad verification code"
     assert "Welcome to Sparkpad!" in pool["verificationMessageTemplate"]["emailMessage"]
-    assert one(resources, "aws:lambda/function:Function")["environment"]["variables"]["APP_NAME"] == "Sparkpad"
+    assert all(fn["environment"]["variables"]["APP_NAME"] == "Sparkpad" for fn in lambdas(resources).values())
     # Renaming must never recreate infrastructure: names keep the code name.
     assert pool["name"] == "ideaboard-dev-users"
     assert one(resources, "aws:dynamodb/table:Table")["name"] == "ideaboard-dev"

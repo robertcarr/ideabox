@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { askAboutIdeas, type HomeAnswer, type HomeContext } from '../lib/homeAssistant';
+import { askAboutIdeas, textToBlocks, type HomeAnswer, type HomeContext } from '../lib/homeAssistant';
+import { useDataApi } from './dataApi';
 
 export interface UseHomeAssistant {
   busy: boolean;
@@ -9,9 +10,12 @@ export interface UseHomeAssistant {
   asked: string | null;
   ask: (prompt: string) => Promise<void>;
   clear: () => void;
+  /** True when answers come from the AI model (signed in), false for the built-in rules. */
+  usesAi: boolean;
 }
 
 export function useHomeAssistant(context: HomeContext): UseHomeAssistant {
+  const { askAssistant } = useDataApi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<HomeAnswer | null>(null);
@@ -27,7 +31,14 @@ export function useHomeAssistant(context: HomeContext): UseHomeAssistant {
       setBusy(true);
       setError(null);
       try {
-        const result = await askAboutIdeas(context, q);
+        let result: HomeAnswer;
+        if (askAssistant) {
+          const reply = await askAssistant(q);
+          const blocks = textToBlocks(reply.text);
+          result = { heading: 'Answer', points: [], ideaIds: reply.ideaIds, blocks };
+        } else {
+          result = await askAboutIdeas(context, q);
+        }
         if (id !== latest.current) return;
         setAnswer(result);
         setAsked(q);
@@ -37,7 +48,7 @@ export function useHomeAssistant(context: HomeContext): UseHomeAssistant {
         if (id === latest.current) setBusy(false);
       }
     },
-    [context],
+    [askAssistant, context],
   );
 
   const clear = useCallback(() => {
@@ -48,5 +59,5 @@ export function useHomeAssistant(context: HomeContext): UseHomeAssistant {
     setBusy(false);
   }, []);
 
-  return { busy, error, answer, asked, ask, clear };
+  return { busy, error, answer, asked, ask, clear, usesAi: Boolean(askAssistant) };
 }
