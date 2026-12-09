@@ -7,15 +7,16 @@ That rule is enforced in three places:
 2. The Pulumi program checks the caller's account against `ideaboard_infra/guard.py` before defining a single resource.
 3. The dev stack's AWS provider is pinned with `aws:allowedAccountIds` in `infra/Pulumi.dev.yaml`.
 
-## What gets created (M0)
+## What gets created
 
 | Resource | Notes |
 |---|---|
 | KMS key `alias/ideaboard-dev` | Rotating; encrypts the table, logs and Lambda environment |
 | DynamoDB table `ideaboard-dev` | Single table with GSI1, GSI2 and TTL; on-demand; point-in-time recovery |
-| Cognito user pool, web client, hosted-UI domain, `platform-admins` group | Email sign-in; PKCE client; Google sign-in once configured |
-| Lambda layer `ideaboard-dev-core` and function `ideaboard-dev-api` | Python 3.12, arm64, X-Ray tracing, JSON logs |
-| API Gateway HTTP API | `GET /health` (public), `GET /me` (Cognito JWT); CORS for the app and `localhost:5173`; throttling; access logs |
+| Cognito user pool, web client, managed-login domain and branding, `platform-admins` group | Email sign-in; PKCE client; Google sign-in once configured; the sign-in pages' style is code (see *Sign-in page style*) |
+| Lambda layer `ideaboard-dev-core` and function `ideaboard-dev-api` | Python 3.12, arm64, X-Ray tracing, JSON logs; the API |
+| Lambda function `ideaboard-dev-assistant` | Answers assistant questions with Claude on Bedrock (2-minute timeout); started only by the API |
+| API Gateway HTTP API | `GET /health` is public; every other route (`/me`, `/dashboard`, ideas, items, moves, assistant questions) needs a Cognito JWT; CORS for the app and `localhost:5173`; throttling; access logs. The route list is `ROUTES` in `infra/ideaboard_infra/api.py` |
 | Amplify app `ideaboard-dev-web`, branch `dev` | SPA hosting with security headers (HSTS, CSP, no framing) |
 
 Pulumi state lives in an S3 bucket in the same account (`ideaboard-pulumi-state-476474658599`), with secrets encrypted by `alias/ideaboard-pulumi-secrets`.

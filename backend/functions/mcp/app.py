@@ -1,7 +1,7 @@
 """The `mcp` Lambda: Ideaboard's MCP endpoint (POST /mcp), behind the Cognito JWT authorizer.
 
-Not deployed yet: it needs the DynamoDB repository from M1. Until then, calls get a
-clear "not connected" error rather than empty data.
+Not deployed yet (MCP is after the MVP, decision D8). To go live, return a DeskStore from
+get_repository(). Until then, calls get a clear "not connected" error rather than empty data.
 """
 
 import json
@@ -22,7 +22,7 @@ _registry = default_registry()
 
 
 def get_repository() -> Repository:
-    raise RepositoryUnavailable("Idea data is not connected to MCP yet (planned for M1).")
+    raise RepositoryUnavailable("Idea data is not connected to MCP yet.")
 
 
 def _respond(status: int, body: dict[str, Any] | None = None) -> dict[str, Any]:

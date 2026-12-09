@@ -1,6 +1,7 @@
 # Ideaboard frontend: Desk prototype
 
-A local, backend-free prototype of the **Desk** direction (mockup B): each idea has its own tab, and the main view of an idea is a free-form desk.
+The web app, built from the **Desk** direction (mockup B): each idea has its own tab, and the main view of an idea is a free-form desk.
+It runs on its own (data in the browser) for local development, and against the API once deployed and signed in.
 Other directions are kept in [../docs/POSSIBILITIES.md](../docs/POSSIBILITIES.md).
 
 ## Run it

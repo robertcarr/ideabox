@@ -87,7 +87,7 @@ List it in `default_registry()` in `plugins/registry.py`.
 ### 1. Agents use Ideaboard (Ideaboard as an MCP server)
 
 `ideaboard_core/mcp.py` implements the Model Context Protocol over JSON-RPC 2.0 (Streamable HTTP, stateless).
-**Its tools are exactly the plugins' tools**, so a plugin that adds a tool adds it to MCP as well.
+**Its tools are exactly the plugins' tools**, so a plugin that adds a tool adds it to MCP as well. The in-app assistant (Claude on Bedrock, `ideaboard_core/assistant.py`) uses the same tools, currently the `read` ones.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -99,7 +99,7 @@ List it in `default_registry()` in `plugins/registry.py`.
 - **Protocol:** `initialize` (version negotiation; the server's name is the product name), `ping`, `tools/list` (with read-only hints), and `tools/call`.
 - **Errors:** bad arguments and missing ideas are returned as tool errors the agent can read. Unexpected failures are logged and reported without details.
 - **Where it runs:** the `mcp` Lambda (`backend/functions/mcp/app.py`) answers `POST /mcp` behind the same Cognito JWT authorizer as the API.
-- **Status:** built and tested (45 backend tests). It is not deployed yet, because its data comes from the DynamoDB repository in M1. Until then the Lambda answers data calls with a clear "not connected" error.
+- **Status:** built and tested, not deployed. The DynamoDB repository it needs now exists (`DeskStore`, M1) and the in-app assistant already uses the same read tools, so going live means wiring `DeskStore` into `backend/functions/mcp/app.py` and adding the route and OAuth pieces below. Until then the Lambda answers data calls with a clear "not connected" error.
 - **Still to do for public agents (M7):**
   - OAuth discovery for MCP clients: protected-resource metadata (RFC 9728) pointing at Cognito.
   - Client registration: Cognito has no dynamic client registration, so either pre-registered clients or a small registration endpoint.

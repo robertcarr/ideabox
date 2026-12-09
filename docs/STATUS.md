@@ -1,0 +1,100 @@
+# Status: where things stand and how to pick up
+
+Last updated: **2026-12-09**, at commit `c205e8a` on `main` (pushed to github.com/robertcarr/ideabox).
+Update this page whenever a milestone moves or something is deployed.
+
+## In one paragraph
+
+The Desk prototype became a deployed app on the dev AWS account.
+Ideas and desk items are saved on the server once someone signs in (M1), the sign-in pages are branded, ideas have a description and priority, desk cards roll up to their essentials, and Home's assistant answers questions with Claude Haiku 5.5 on Amazon Bedrock (first slice of M4).
+Nobody has signed in on dev yet, and Claude has not answered a real question yet: those two checks are the next thing to do.
+
+## Milestones
+
+| Milestone | State |
+|---|---|
+| M0 Foundations | Deployed. Open: Google sign-in (needs a Google Cloud OAuth client) |
+| M1 Ideas and desk on the server | Deployed. Open: a signed-in check on dev; e2e for dragging images into and out of file folders |
+| M2 Files, images, links | Not started. Folder files still live in the browser (IndexedDB); images are stored inside items (350 KB cap per item) |
+| M3 Accounts, sharing, live updates | Not started |
+| M4 AI | First slice deployed (Home assistant on Claude). Next: suggestions, desk assistant and item analysis on Claude |
+| M5 Subscriptions, M6 Admin, M7 Launch | Not started |
+
+Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decisions D1–D10 are in its *Decisions* table.
+
+## Waiting on the user
+
+1. **Enable Anthropic models in Bedrock** for account `476474658599` (Bedrock console › Model access › Anthropic; a use-case form only the account owner should fill in).
+2. **Sign in on dev** (https://dev.dfrrn4m9hdfjd.amplifyapp.com) and check: the *Demo: Solar backpack* idea appears; edits, description, priority and rolling up survive a reload; deleting an idea works.
+3. **Ask Home's assistant a real question** (e.g. "What's due this week?"). If it fails, read the assistant's log (below).
+4. Optional: a Google Cloud OAuth client for Google sign-in ([DEPLOY.md](DEPLOY.md), *Google sign-in*).
+
+## Environment
+
+| What | Value |
+|---|---|
+| AWS account (dev only, D5) | `476474658599`, region `us-west-2`. Every script, the Pulumi program and the provider refuse any other account |
+| AWS profile | `ideabox-dev` (SSO session `ideabox`; run `aws sso login --sso-session ideabox` when expired). Break-glass: `ideabox-dev-via-nradmin` |
+| Other AWS profiles on this machine | Belong to other projects. Do not use or probe them |
+| App | https://dev.dfrrn4m9hdfjd.amplifyapp.com (Amplify app `dfrrn4m9hdfjd`, branch `dev`) |
+| API | https://w5b4ovdj23.execute-api.us-west-2.amazonaws.com |
+| Cognito | pool `us-west-2_recZISA9V`, client `1r7hutlv4g0l2l2er4agdo88nm`, domain `ideaboard-dev-658599.auth.us-west-2.amazoncognito.com` (managed login v2) |
+| DynamoDB | table `ideaboard-dev` |
+| Lambdas | `ideaboard-dev-api`, `ideaboard-dev-assistant` (`mcp` is built, not deployed) |
+| Logs | CloudWatch `/aws/lambda/ideaboard-dev-api`, `/aws/lambda/ideaboard-dev-assistant`, `/aws/apigateway/ideaboard-dev-http` |
+| Pulumi | stack `dev`; state `s3://ideaboard-pulumi-state-476474658599`; secrets `alias/ideaboard-pulumi-secrets`. Scripts set `PULUMI_BACKEND_URL` themselves |
+| AI model | `anthropic.claude-haiku-5-5`, fallback `anthropic.claude-sonnet-5-5`, 50 questions per person per day (stack settings `ideaboard:aiModel`, `aiFallbackModel`, `aiDailyQuestions`) |
+| Product name | `Ideaboard`, a setting everywhere (D6): `VITE_APP_NAME`, `APP_NAME`, `ideaboard:appName` |
+
+## How to resume
+
+```bash
+aws sso login --sso-session ideabox                      # if the session expired
+cd frontend && npm install && npm run dev                 # local app, data in the browser: http://localhost:5173
+scripts/check.sh                                          # lint, types, tests, builds (frontend, backend, infra)
+CHROMIUM_PATH=/usr/bin/chromium scripts/check.sh e2e      # browser drag tests (Playwright)
+AWS_PROFILE=ideabox-dev scripts/deploy.sh preview         # what a deploy would change
+AWS_PROFILE=ideabox-dev scripts/deploy.sh up --yes        # deploy backend and infrastructure
+AWS_PROFILE=ideabox-dev scripts/deploy_frontend.sh        # build and publish the frontend
+```
+
+Working agreements (from the user):
+- Deploy only to the dev account, and only after showing `deploy.sh preview` and getting an OK.
+- No GitHub Actions: checks run locally with `scripts/check.sh` (D9).
+- Work on a branch, then merge to `main` and push when asked. Merged branches still present locally: `m1/server-desk`, `m4/claude-assistant`, `mvp/m0-foundation` (safe to delete).
+- The AI only suggests; it never changes a desk directly (D3).
+
+Reading the assistant's log after a failed question:
+
+```bash
+AWS_PROFILE=ideabox-dev aws logs tail /aws/lambda/ideaboard-dev-assistant --since 30m --region us-west-2
+```
+
+## Known risks and loose ends
+
+- **Bedrock permission not yet proven.** The assistant calls Bedrock's Messages endpoint (`bedrock-mantle`), allowed by `bedrock-mantle:CreateInference` on `arn:aws:bedrock-mantle:us-west-2:476474658599:*` (`infra/ideaboard_infra/api.py`). The action name comes from AWS's policy list; the resource pattern is a best guess. An `AccessDenied` in the assistant's log means widening the resource.
+- **Refusal fallback on Bedrock.** The Anthropic SDK's `BetaRefusalFallbackMiddleware` retries a declined question on the fallback model and sends a beta header by default. If Bedrock rejects that header, remove the middleware in `make_client` (`backend/src/ideaboard_core/assistant.py`).
+- **Not tried with real users:** sign-in, the demo idea, saving and conflicts on dev have only been tested automatically.
+- **Folder files** are stored in the browser that added them, even when signed in, until M2. **Images** larger than about 350 KB are refused by the server until M2.
+- **Bundle size** is about 1.3 MB (not code-split yet).
+- **The Amplify preview diff** (custom headers) shows on every deploy and is cosmetic.
+
+## Next steps, in order
+
+1. Finish the M1 and M4 checks above with the user.
+2. M4: let the assistant suggest items (`suggest_item`, pending until kept), then move the desk assistant and per-item analysis from the rule-based stand-ins (`frontend/src/lib/assistant.ts`, `analyze.ts`) to Claude.
+3. M2: files and images in S3 (presigned uploads), our own link snapshots.
+4. M3: sharing, invites, live updates (WebSockets), which also allows streaming AI answers.
+
+## Where things are
+
+| Area | Start here |
+|---|---|
+| Product spec | `CLAUDE.md`, `ARCHITECTURE.md` (the user's documents) |
+| Plan, milestones, decisions | [MVP_PLAN.md](MVP_PLAN.md) |
+| Deploying, settings, sign-in style, AI settings | [DEPLOY.md](DEPLOY.md) |
+| Adding widgets and AI tools (plugins), MCP | [PLUGINS.md](PLUGINS.md) |
+| Other design directions | [POSSIBILITIES.md](POSSIBILITIES.md) |
+| Frontend | `frontend/README.md`; data layer `src/lib/dataApi.ts` (local) and `src/lib/remoteApi.ts` (API) |
+| Backend | `backend/src/ideaboard_core/`: `desk_store.py` (data), `items.py` (validation), `assistant.py` (Claude loop), `assistant_store.py`, `onboarding.py` (demo idea), `plugins/`; Lambdas in `backend/functions/` |
+| Infrastructure | `infra/ideaboard_infra/` (Pulumi, Python); routes in `api.py` |

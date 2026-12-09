@@ -344,6 +344,8 @@ Each milestone ends with something running on `staging` that can be demoed. Size
 
 ### Progress
 
+Current state, open items and how to resume: [STATUS.md](STATUS.md).
+
 **M0 (deployed to dev on 2026-12-09):** app https://dev.dfrrn4m9hdfjd.amplifyapp.com, API https://w5b4ovdj23.execute-api.us-west-2.amazonaws.com
 - [x] Repo layout: `backend/`, `infra/`, `scripts/` (including `scripts/check.sh`; no GitHub Actions, D9)
 - [x] `ideaboard_core` layer (settings, verified-JWT identity, errors, HTTP router) and the `api` Lambda (`GET /health`, `GET /me`), 16 tests
@@ -355,7 +357,7 @@ Each milestone ends with something running on `staging` that can be demoed. Size
 - [ ] Google OAuth client (needs a Google Cloud project)
 - [ ] Sign in on the deployed app and call `GET /me`: the M0 exit check
 
-**M1 (built, not yet deployed):**
+**M1 (deployed to dev on 2026-12-09):**
 - [x] DynamoDB desk store: ideas (owner-scoped), items with a version each (an edit based on an old version gets 409), desk moves in one call, activity counted per day on the server (kept 70 days), whole-idea delete
 - [x] Every item validated by its kind's plugin model plus the platform's fields; 350 KB cap per item (413 for larger images until M2)
 - [x] API: `GET /dashboard`, ideas CRUD, items CRUD, `POST /ideas/{id}/moves`; all behind the JWT authorizer; 63 backend tests, 18 infra tests
@@ -363,15 +365,22 @@ Each milestone ends with something running on `staging` that can be demoed. Size
 - [x] Frontend data layer (`lib/dataApi.ts`): the API when signed in, browser storage otherwise; versions, ordered edits and conflicts handled inside `lib/remoteApi.ts`; Home in one call
 - [x] Delete idea (⋯ menu next to the views, with confirmation)
 - [x] Playwright tests for dragging on the desk (`npm run e2e`, opt-in in `scripts/check.sh e2e`)
-- [ ] Deploy to dev and check a signed-in round trip
+- [x] Deploy to dev
+- [ ] Check a signed-in round trip on dev: demo idea appears, edits survive a reload (needs a person to sign in)
 - [ ] More e2e: dragging images into and out of file folders
 
-**M4, first slice (built, not deployed):** Home's assistant answers with Claude when signed in (D10)
+**Added during M1 at the user's request (deployed to dev):**
+- [x] Sign-in pages branded in code (Cognito managed login; `infra/ideaboard_infra/login_branding/`); app favicon
+- [x] Idea description (under the title, 280 characters) and Low / Medium / High priority, shown on Home and read by the assistants
+- [x] Roll up any desk card to a strip with its essentials (per-kind `essentials` in the plugin contract); larger pictures on hover
+
+**M4, first slice (deployed to dev on 2026-12-09, not yet tried with a real question):** Home's assistant answers with Claude when signed in (D10)
 - [x] `assistant` Lambda: a capped tool loop (6 rounds) over the plugins' read tools, as the asking person; tool results treated as data, not instructions
 - [x] `POST /assistant/questions` starts an answer, `GET /assistant/questions/{id}` returns it (answers can outlast API Gateway's 30 s); 50 questions per person per day; tokens recorded per question
 - [x] IAM: only the assistant may call Bedrock (`bedrock-mantle:CreateInference`, this account and region), only the API may start the assistant
 - [x] Frontend: Claude's answers shown as written and labelled as AI; local mode keeps the rule-based answers
-- [ ] Enable Anthropic models in Bedrock for 476474658599 (account owner), deploy, and ask a real question
+- [x] Deploy to dev (worker smoke-checked: it loads and runs on AWS)
+- [ ] Enable Anthropic models in Bedrock for 476474658599 (account owner), then ask a real question from Home; this also confirms the `bedrock-mantle:CreateInference` permission
 - [ ] Next: suggestions (`suggest_item`), the desk assistant and item analysis on Claude, streaming with M3's WebSockets
 
 ### After the MVP: MCP (D8)
