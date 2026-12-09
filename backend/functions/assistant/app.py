@@ -1,0 +1,77 @@
+"""The `assistant` Lambda: answers one question with Claude on Amazon Bedrock.
+
+The API starts it asynchronously with {"userId", "questionId"} and returns at once; the
+person's browser checks GET /assistant/questions/{id} until the answer is ready. Answers can
+take longer than API Gateway's 30-second limit, which is why this runs on its own.
+"""
+
+from datetime import UTC, datetime
+from functools import lru_cache
+from typing import Any
+
+from aws_lambda_powertools import Logger
+from aws_lambda_powertools.utilities.typing import LambdaContext
+
+from ideaboard_core.assistant import answer_question, make_client
+from ideaboard_core.assistant_store import AssistantStore
+from ideaboard_core.auth import Principal
+from ideaboard_core.config import get_settings
+from ideaboard_core.desk_store import DeskStore
+from ideaboard_core.plugins import default_registry
+from ideaboard_core.plugins.base import ToolContext
+
+logger = Logger(service="assistant")
+
+
+@lru_cache(maxsize=1)
+def get_stores() -> tuple[DeskStore, AssistantStore]:
+    settings = get_settings()
+    return DeskStore(settings.table_name, default_registry()), AssistantStore(settings.table_name)
+
+
+@lru_cache(maxsize=1)
+def get_client() -> Any:
+    settings = get_settings()
+    return make_client(settings.ai_region, settings.ai_fallback_model)
+
+
+def run(event: dict[str, Any], client: Any) -> str:
+    """Answers the question in `event`; returns its final status."""
+    from anthropic import BetaFallbackState
+
+    settings = get_settings()
+    desk, questions = get_stores()
+    user_id, question_id = str(event["userId"]), str(event["questionId"])
+    questions.set_status(user_id, question_id, "running")
+    try:
+        ctx = ToolContext(principal=Principal(user_id=user_id), repo=desk, app_name=settings.app_name)
+        # One fallback state per conversation: a question that fell back stays on the fallback model.
+        with BetaFallbackState():
+            answer = answer_question(
+                client,
+                model=settings.ai_model,
+                registry=default_registry(),
+                ctx=ctx,
+                question=questions.question_text(user_id, question_id),
+                today=datetime.now(UTC).date().isoformat(),
+            )
+    except Exception:
+        logger.exception("Answering failed", extra={"questionId": question_id})
+        questions.set_status(
+            user_id, question_id, "error", error="The assistant could not answer just now. Please try again."
+        )
+        return "error"
+    logger.info("Answered", extra={"questionId": question_id, "usage": answer.usage})
+    questions.set_status(
+        user_id,
+        question_id,
+        "done",
+        answer={"text": answer.text, "ideaIds": answer.idea_ids},
+        usage=answer.usage,
+    )
+    return "done"
+
+
+@logger.inject_lambda_context
+def handler(event: dict[str, Any], context: LambdaContext) -> dict[str, Any]:
+    return {"status": run(event, get_client())}

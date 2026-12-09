@@ -28,6 +28,17 @@ export interface DataApi {
   moveItems(ideaId: ID, moves: { id: ID; x: number; y: number }[]): Promise<void>;
   deleteItem(ideaId: ID, id: ID): Promise<void>;
   dashboard(): Promise<Dashboard>;
+  /**
+   * Asks the AI assistant (Claude) about the person's ideas. Absent without a backend: Home
+   * then answers with its built-in rules instead.
+   */
+  askAssistant?: (question: string) => Promise<AssistantReply>;
+}
+
+export interface AssistantReply {
+  text: string;
+  /** Ideas the answer names, for "Open" links. */
+  ideaIds: ID[];
 }
 
 export const localDataApi: DataApi = {

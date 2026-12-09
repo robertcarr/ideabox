@@ -22,6 +22,30 @@ export interface HomeAnswer {
   points: string[];
   /** Ideas the answer is about, in the order it mentions them, for "Open" links. */
   ideaIds: ID[];
+  /** Set when the answer came from the AI model: shown as written (paragraphs and lists), and labelled. */
+  blocks?: AnswerBlock[];
+}
+
+export type AnswerBlock = { type: 'paragraph'; text: string } | { type: 'list'; items: string[] };
+
+/** Plain text from the model into paragraphs and "- " lists. */
+export function textToBlocks(text: string): AnswerBlock[] {
+  const blocks: AnswerBlock[] = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) {
+      blocks.push({ type: 'paragraph', text: '' });
+      continue;
+    }
+    const item = /^[-*•]\s+(.*)$/.exec(line);
+    const last = blocks[blocks.length - 1];
+    if (item) {
+      if (last?.type === 'list') last.items.push(item[1]);
+      else blocks.push({ type: 'list', items: [item[1]] });
+    } else if (last?.type === 'paragraph' && last.text) last.text += ` ${line}`;
+    else blocks.push({ type: 'paragraph', text: line });
+  }
+  return blocks.filter((b) => (b.type === 'paragraph' ? b.text : b.items.length));
 }
 
 export const HOME_PROMPTS = [

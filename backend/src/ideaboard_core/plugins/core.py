@@ -159,6 +159,19 @@ def item_text(item: dict[str, Any], fields: tuple[str, ...] | None = None) -> st
 # ---- Tools ----------------------------------------------------------------------------
 
 
+def _item_details(item: dict[str, Any]) -> dict[str, Any]:
+    """State the text leaves out, so the AI can answer "what is due" or "how far along": done
+    flags and due dates of to-dos, a goal's progress, a reminder's time, a link's address."""
+    if item.get("kind") == "todos":
+        return {
+            "todos": [
+                {"text": t.get("text", ""), "done": bool(t.get("done")), **({"due": t["due"]} if t.get("due") else {})}
+                for t in item.get("todos", [])
+            ]
+        }
+    return {k: item[k] for k in ("done", "total", "at", "url") if k in item}
+
+
 class NoInput(BaseModel):
     pass
 
@@ -183,6 +196,8 @@ def _list_ideas(ctx: ToolContext, _: NoInput) -> dict[str, Any]:
                 "id": i.id,
                 "title": i.title,
                 "tags": i.tags,
+                "description": i.description,
+                "priority": i.priority,
                 "itemCount": len(ctx.repo.list_items(ctx.principal.user_id, i.id)),
             }
             for i in ideas
@@ -197,13 +212,20 @@ def _get_idea(ctx: ToolContext, args: IdeaInput) -> dict[str, Any]:
     idea = ctx.repo.get_idea(ctx.principal.user_id, args.idea_id)
     items = ctx.repo.list_items(ctx.principal.user_id, idea.id)
     return {
-        "idea": {"id": idea.id, "title": idea.title, "tags": idea.tags},
+        "idea": {
+            "id": idea.id,
+            "title": idea.title,
+            "tags": idea.tags,
+            "description": idea.description,
+            "priority": idea.priority,
+        },
         "items": [
             {
                 "id": i["id"],
                 "kind": i["kind"],
                 "text": item_text(i, spec.text_fields if (spec := registry.kind(i["kind"])) else None),
                 "pending": bool(i.get("pending")),
+                **({"details": d} if (d := _item_details(i)) else {}),
             }
             for i in items
         ],

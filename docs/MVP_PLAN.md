@@ -366,6 +366,14 @@ Each milestone ends with something running on `staging` that can be demoed. Size
 - [ ] Deploy to dev and check a signed-in round trip
 - [ ] More e2e: dragging images into and out of file folders
 
+**M4, first slice (built, not deployed):** Home's assistant answers with Claude when signed in (D10)
+- [x] `assistant` Lambda: a capped tool loop (6 rounds) over the plugins' read tools, as the asking person; tool results treated as data, not instructions
+- [x] `POST /assistant/questions` starts an answer, `GET /assistant/questions/{id}` returns it (answers can outlast API Gateway's 30 s); 50 questions per person per day; tokens recorded per question
+- [x] IAM: only the assistant may call Bedrock (`bedrock-mantle:CreateInference`, this account and region), only the API may start the assistant
+- [x] Frontend: Claude's answers shown as written and labelled as AI; local mode keeps the rule-based answers
+- [ ] Enable Anthropic models in Bedrock for 476474658599 (account owner), deploy, and ask a real question
+- [ ] Next: suggestions (`suggest_item`), the desk assistant and item analysis on Claude, streaming with M3's WebSockets
+
 ### After the MVP: MCP (D8)
 
 Not scheduled, but kept ready:
@@ -398,6 +406,7 @@ Ordering notes:
 | D7 | **Everything is a plugin**: widgets on the frontend; validation and AI/MCP tools on the backend. The built-in widgets are the `core` plugin. | 2026-12-09 | See [PLUGINS.md](PLUGINS.md). Moved forward from M1 at the user's request. Third-party plugins (separately installed) remain out of scope for the MVP; the contract is the seam they would use. |
 | D8 | **MCP in both directions** (Ideaboard as an MCP server; Ideaboard's AI using outside MCP servers as skills) is **designed for, but not an MVP priority** | 2026-12-09 | Updated the same day: MCP is not a priority yet but must be considered later. What exists stays: the plugin tools contract, the MCP server code and its tests. Nothing MCP-related is scheduled in M1–M6; see *After the MVP*. Design choices keep the door open: tools live in plugins, every tool acts with the caller's own permissions, and the AI only suggests. |
 | D9 | **No GitHub Actions** | 2026-12-09 | Checks run locally with `scripts/check.sh`, and deploys run from a developer machine. The repo is github.com/robertcarr/ideabox. |
+| D10 | **Claude on Amazon Bedrock is the first AI model**, started before M2/M3. Default model **Claude Haiku 5.5** (`anthropic.claude-haiku-5-5`), with Claude Sonnet 5.5 as the fallback when it declines a request; the model is a stack setting (`ideaboard:aiModel`). Idea content is sent to Claude through Bedrock in the same AWS account; this is accepted. | 2026-12-09 | The user first chose Sonnet 5.5, then switched the default to Haiku 5.5. Bedrock model access for Anthropic models has to be enabled once per account by the account owner. |
 
 ## 15. Open questions
 

@@ -21,6 +21,9 @@ settings = Settings(
     google_client_id=config.get("googleClientId"),
     google_client_secret=config.get_secret("googleClientSecret"),
     app_name=config.get("appName") or "Ideaboard",
+    ai_model=config.get("aiModel") or "anthropic.claude-haiku-5-5",
+    ai_fallback_model=config.get("aiFallbackModel") or "anthropic.claude-sonnet-5-5",
+    ai_daily_questions=config.get_int("aiDailyQuestions") or 50,
 )
 
 for name, value in build(settings).items():

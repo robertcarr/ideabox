@@ -12,6 +12,8 @@ from .settings import BACKEND_BUILD, LOCAL_DEV_ORIGIN, Settings
 RUNTIME = "python3.12"
 ARCH = "arm64"
 LOG_RETENTION_DAYS = 30
+# Answering can take a while (several model calls and lookups); API Gateway would cut it off at 30 s.
+ASSISTANT_TIMEOUT = 120
 
 # (route, needs sign-in)
 ROUTES: list[tuple[str, bool]] = [
@@ -28,6 +30,8 @@ ROUTES: list[tuple[str, bool]] = [
     ("PATCH /ideas/{ideaId}/items/{itemId}", True),
     ("DELETE /ideas/{ideaId}/items/{itemId}", True),
     ("POST /ideas/{ideaId}/moves", True),
+    ("POST /assistant/questions", True),
+    ("GET /assistant/questions/{questionId}", True),
 ]
 
 
@@ -67,96 +71,73 @@ def create_api(
         compatible_architectures=[ARCH],
     )
 
-    role = aws.iam.Role(
-        f"{s.prefix}-api-role",
-        assume_role_policy=json.dumps(
+    table_access = {
+        "Effect": "Allow",
+        "Action": [
+            "dynamodb:GetItem",
+            "dynamodb:PutItem",
+            "dynamodb:UpdateItem",
+            "dynamodb:DeleteItem",
+            "dynamodb:Query",
+            "dynamodb:BatchGetItem",
+            "dynamodb:BatchWriteItem",
+            "dynamodb:ConditionCheckItem",
+        ],
+        "Resource": ["{table}", "{table}/index/*"],
+    }
+    common_env = {
+        "STAGE": s.stage,
+        "APP_NAME": s.app_name,
+        "TABLE_NAME": table.name,
+        "POWERTOOLS_LOG_LEVEL": "INFO",
+    }
+
+    # Answers questions with Claude on Amazon Bedrock; started by the API, never called directly.
+    assistant = _function(
+        s,
+        "assistant",
+        key=key,
+        layer=layer,
+        table=table,
+        statements=[
+            table_access,
             {
-                "Version": "2012-10-17",
-                "Statement": [
-                    {"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}
-                ],
-            }
-        ),
-    )
-    aws.iam.RolePolicyAttachment(
-        f"{s.prefix}-api-xray",
-        role=role.name,
-        policy_arn="arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess",
-    )
-
-    fn_name = f"{s.prefix}-api"
-    log_group = aws.cloudwatch.LogGroup(
-        f"{s.prefix}-api-logs",
-        name=f"/aws/lambda/{fn_name}",
-        retention_in_days=LOG_RETENTION_DAYS,
-        kms_key_id=key.arn,
-    )
-
-    # Least privilege: its own log group, the table and its indexes, and the stage key.
-    aws.iam.RolePolicy(
-        f"{s.prefix}-api-policy",
-        role=role.id,
-        policy=pulumi.Output.all(log_group.arn, table.arn, key.arn).apply(
-            lambda a: json.dumps(
-                {
-                    "Version": "2012-10-17",
-                    "Statement": [
-                        {
-                            "Effect": "Allow",
-                            "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
-                            "Resource": f"{a[0]}:*",
-                        },
-                        {
-                            "Effect": "Allow",
-                            "Action": [
-                                "dynamodb:GetItem",
-                                "dynamodb:PutItem",
-                                "dynamodb:UpdateItem",
-                                "dynamodb:DeleteItem",
-                                "dynamodb:Query",
-                                "dynamodb:BatchGetItem",
-                                "dynamodb:BatchWriteItem",
-                                "dynamodb:ConditionCheckItem",
-                            ],
-                            "Resource": [a[1], f"{a[1]}/index/*"],
-                        },
-                        {
-                            "Effect": "Allow",
-                            "Action": ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"],
-                            "Resource": a[2],
-                        },
-                    ],
-                }
-            )
-        ),
+                "Effect": "Allow",
+                "Action": ["bedrock-mantle:CreateInference"],
+                "Resource": f"arn:aws:bedrock-mantle:{s.region}:{s.account_id}:*",
+            },
+        ],
+        env={
+            **common_env,
+            "AI_MODEL": s.ai_model,
+            "AI_FALLBACK_MODEL": s.ai_fallback_model,
+            "AI_REGION": s.region,
+            "POWERTOOLS_SERVICE_NAME": "assistant",
+        },
+        memory=512,
+        timeout=ASSISTANT_TIMEOUT,
     )
 
     origins = [LOCAL_DEV_ORIGIN, web_url]
-    function = aws.lambda_.Function(
-        f"{s.prefix}-api-fn",
-        name=fn_name,
-        runtime=RUNTIME,
-        architectures=[ARCH],
-        handler="app.handler",
-        code=_artifact("functions/api"),
-        layers=[layer.arn],
-        role=role.arn,
-        memory_size=512,
+    function = _function(
+        s,
+        "api",
+        key=key,
+        layer=layer,
+        table=table,
+        statements=[
+            table_access,
+            {"Effect": "Allow", "Action": ["lambda:InvokeFunction"], "Resource": assistant.arn},
+        ],
+        env={
+            **common_env,
+            "ALLOWED_ORIGINS": pulumi.Output.all(*origins).apply(lambda o: ",".join(o)),
+            "ASSISTANT_FUNCTION": assistant.name,
+            "AI_DAILY_QUESTIONS": str(s.ai_daily_questions),
+            "POWERTOOLS_SERVICE_NAME": "api",
+        },
+        memory=512,
         timeout=15,
-        kms_key_arn=key.arn,
-        tracing_config=aws.lambda_.FunctionTracingConfigArgs(mode="Active"),
-        logging_config=aws.lambda_.FunctionLoggingConfigArgs(log_format="JSON", log_group=log_group.name),
-        environment=aws.lambda_.FunctionEnvironmentArgs(
-            variables={
-                "STAGE": s.stage,
-                "APP_NAME": s.app_name,
-                "TABLE_NAME": table.name,
-                "ALLOWED_ORIGINS": pulumi.Output.all(*origins).apply(lambda o: ",".join(o)),
-                "POWERTOOLS_SERVICE_NAME": "api",
-                "POWERTOOLS_LOG_LEVEL": "INFO",
-            }
-        ),
-        opts=pulumi.ResourceOptions(depends_on=[log_group]),
     )
 
     http = aws.apigatewayv2.Api(
@@ -246,3 +227,84 @@ def create_api(
     )
 
     return Api(url=http.api_endpoint, function=function, layer=layer)
+
+
+def _function(
+    s: Settings,
+    name: str,
+    *,
+    key: aws.kms.Key,
+    layer: aws.lambda_.LayerVersion,
+    table: aws.dynamodb.Table,
+    statements: list[dict],
+    env: dict[str, pulumi.Input[str]],
+    memory: int,
+    timeout: int,
+) -> aws.lambda_.Function:
+    """A Lambda with its own role, encrypted log group and least-privilege policy.
+
+    `statements` may use "{table}" in resources and any pulumi Output as a resource.
+    """
+    role = aws.iam.Role(
+        f"{s.prefix}-{name}-role",
+        assume_role_policy=json.dumps(
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}
+                ],
+            }
+        ),
+    )
+    aws.iam.RolePolicyAttachment(
+        f"{s.prefix}-{name}-xray",
+        role=role.name,
+        policy_arn="arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess",
+    )
+    fn_name = f"{s.prefix}-{name}"
+    log_group = aws.cloudwatch.LogGroup(
+        f"{s.prefix}-{name}-logs",
+        name=f"/aws/lambda/{fn_name}",
+        retention_in_days=LOG_RETENTION_DAYS,
+        kms_key_id=key.arn,
+    )
+
+    def render(args: list) -> str:
+        logs, table_arn, key_arn, *resolved = args
+        out = [
+            {"Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": f"{logs}:*"},
+            {"Effect": "Allow", "Action": ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"], "Resource": key_arn},
+        ]
+        for st, resource in zip(statements, resolved, strict=True):
+            res = resource if not isinstance(resource, list) else [r.replace("{table}", table_arn) for r in resource]
+            if isinstance(res, str):
+                res = res.replace("{table}", table_arn)
+            out.append({**st, "Resource": res})
+        return json.dumps({"Version": "2012-10-17", "Statement": out})
+
+    # Least privilege: its own log group, the stage key, and what `statements` grant.
+    aws.iam.RolePolicy(
+        f"{s.prefix}-{name}-policy",
+        role=role.id,
+        policy=pulumi.Output.all(log_group.arn, table.arn, key.arn, *[st["Resource"] for st in statements]).apply(
+            render
+        ),
+    )
+
+    return aws.lambda_.Function(
+        f"{s.prefix}-{name}-fn",
+        name=fn_name,
+        runtime=RUNTIME,
+        architectures=[ARCH],
+        handler="app.handler",
+        code=_artifact(f"functions/{name}"),
+        layers=[layer.arn],
+        role=role.arn,
+        memory_size=memory,
+        timeout=timeout,
+        kms_key_arn=key.arn,
+        tracing_config=aws.lambda_.FunctionTracingConfigArgs(mode="Active"),
+        logging_config=aws.lambda_.FunctionLoggingConfigArgs(log_format="JSON", log_group=log_group.name),
+        environment=aws.lambda_.FunctionEnvironmentArgs(variables=env),
+        opts=pulumi.ResourceOptions(depends_on=[log_group]),
+    )

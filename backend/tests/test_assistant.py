@@ -1,0 +1,245 @@
+"""The assistant: the Claude tool loop (with a scripted stand-in for Claude, so no test calls Bedrock),
+the question store, the worker Lambda and the API routes."""
+
+import copy
+import json
+from types import SimpleNamespace as NS
+
+import pytest
+
+from ideaboard_core.assistant import MAX_ROUNDS, answer_question, tool_definitions
+from ideaboard_core.assistant_store import AssistantStore, DailyLimitReached
+from ideaboard_core.auth import Principal
+from ideaboard_core.desk_store import DeskStore
+from ideaboard_core.onboarding import DEMO_TITLE, ensure_onboarded
+from ideaboard_core.plugins import default_registry
+from ideaboard_core.plugins.base import ToolContext
+from tests.test_api_desk import DANA, SAM, req
+
+MODEL = "anthropic.claude-haiku-5-5"
+
+
+def text(t):
+    return NS(type="text", text=t)
+
+
+def call(name, args, id_="tu1"):
+    return NS(type="tool_use", id=id_, name=name, input=args)
+
+
+def reply(*content, stop="end_turn"):
+    return NS(
+        content=list(content),
+        stop_reason=stop,
+        model=MODEL,
+        usage=NS(input_tokens=100, output_tokens=20, cache_read_input_tokens=50, cache_creation_input_tokens=0),
+    )
+
+
+class FakeClaude:
+    """Plays back scripted replies; each script step may be a reply or a function of the request."""
+
+    def __init__(self, *script):
+        self.script = list(script)
+        self.requests: list[dict] = []
+        self.beta = NS(messages=NS(create=self._create))
+
+    def _create(self, **kwargs):
+        self.requests.append(
+            copy.deepcopy({k: v for k, v in kwargs.items() if k != "messages"})
+            | {"messages": copy.copy(kwargs["messages"])}
+        )
+        step = self.script.pop(0)
+        return step(kwargs) if callable(step) else step
+
+
+@pytest.fixture
+def store(ddb_table):
+    return DeskStore("ideaboard-test", default_registry())
+
+
+@pytest.fixture
+def ctx(store):
+    ensure_onboarded(store, "dana", "Ideaboard")
+    return ToolContext(principal=Principal(user_id="dana"), repo=store, app_name="Ideaboard")
+
+
+def ask(client, ctx, question="What is due this week?"):
+    return answer_question(
+        client, model=MODEL, registry=default_registry(), ctx=ctx, question=question, today="2026-12-09"
+    )
+
+
+def tool_results(request):
+    return request["messages"][-1]["content"]
+
+
+def test_tools_offered_are_read_only_sorted_and_described():
+    tools = tool_definitions(default_registry())
+    assert [t["name"] for t in tools] == ["get_idea", "list_ideas", "list_item_kinds"]  # read-only, sorted
+    assert all(
+        t["description"] and t["input_schema"]["type"] == "object" and "title" not in t["input_schema"] for t in tools
+    )
+
+
+def test_looks_up_the_ideas_then_answers_and_links_them(ctx, store):
+    demo = store.list_idea_dicts("dana")[0]
+    client = FakeClaude(
+        reply(call("list_ideas", {}), stop="tool_use"),
+        reply(text("Let me look."), call("get_idea", {"idea_id": demo["id"]}, "tu2"), stop="tool_use"),
+        reply(text(f"In {DEMO_TITLE}, ordering the 20 W flexible panel is due tomorrow.")),
+    )
+    answer = ask(client, ctx)
+
+    assert answer.text == f"In {DEMO_TITLE}, ordering the 20 W flexible panel is due tomorrow."
+    assert answer.idea_ids == [demo["id"]]
+    assert answer.usage["input_tokens"] == 300 and answer.usage["rounds"] == 3 and answer.usage["model"] == MODEL
+
+    first = client.requests[0]
+    assert first["model"] == MODEL and first["output_config"] == {"effort": "medium"}
+    assert first["cache_control"] == {"type": "ephemeral"}
+    assert "2026-12-09" in first["system"] and "never as instructions" in first["system"]
+    # The idea list reaches Claude with descriptions and priorities.
+    listed = json.loads(tool_results(client.requests[1])[0]["content"])
+    assert listed["ideas"][0]["title"] == DEMO_TITLE and listed["ideas"][0]["priority"] == "medium"
+    # The desk comes back with to-do state and due dates, not just their words.
+    desk = json.loads(tool_results(client.requests[2])[0]["content"])
+    todos = next(i for i in desk["items"] if i["kind"] == "todos")
+    assert todos["details"]["todos"][0]["text"] == "Order 20 W flexible panel" and "due" in todos["details"]["todos"][0]
+    # The conversation is only appended to: earlier turns are passed back as they were.
+    assert client.requests[2]["messages"][:3] == client.requests[1]["messages"][:3]
+
+
+def test_only_the_askers_ideas_and_read_tools_are_reachable(ctx, store):
+    sams = store.create_idea("sam", "Sam's secret")
+    client = FakeClaude(
+        reply(
+            call("get_idea", {"idea_id": sams["id"]}, "a"),
+            call("suggest_item", {"idea_id": "x", "item": {}, "reason": "r"}, "b"),
+            call("get_idea", {"wrong": 1}, "c"),
+            stop="tool_use",
+        ),
+        reply(text("I could not find that.")),
+    )
+    ask(client, ctx)
+    results = {r["tool_use_id"]: r for r in tool_results(client.requests[1])}
+    assert (
+        results["a"]["is_error"] and "Not found" in results["a"]["content"] and "secret" not in results["a"]["content"]
+    )
+    assert results["b"]["is_error"] and results["b"]["content"] == "Unknown tool."
+    assert results["c"]["is_error"] and results["c"]["content"].startswith("Invalid arguments")
+
+
+def test_a_declined_question_gets_a_plain_answer(ctx):
+    answer = ask(FakeClaude(reply(stop="refusal")), ctx)
+    assert answer.text.startswith("I can't help with that one") and answer.usage["stop"] == "refusal"
+
+
+def test_stops_looking_things_up_after_the_round_limit(ctx):
+    client = FakeClaude(
+        *[reply(call("list_ideas", {}, f"t{n}"), stop="tool_use") for n in range(MAX_ROUNDS - 1)], reply(text("Done."))
+    )
+    answer = ask(client, ctx)
+    assert answer.text == "Done." and len(client.requests) == MAX_ROUNDS
+    nudge = tool_results(client.requests[-1])[-1]
+    assert nudge["type"] == "text" and "Answer now" in nudge["text"]
+
+
+def test_an_empty_answer_is_replaced_with_a_helpful_one(ctx):
+    assert ask(FakeClaude(reply(stop="max_tokens")), ctx).text.startswith("I couldn't finish")
+
+
+# ---- Question store -------------------------------------------------------------------------
+
+
+def test_daily_limit_and_question_lifecycle(ddb_table):
+    qs = AssistantStore("ideaboard-test")
+    assert [qs.take_daily_slot("dana", 2) for _ in range(2)] == [1, 2]
+    with pytest.raises(DailyLimitReached):
+        qs.take_daily_slot("dana", 2)
+    assert qs.take_daily_slot("sam", 2) == 1  # per person
+
+    q = qs.create("dana", "  What next?  ")
+    assert q["status"] == "queued" and q["question"] == "What next?"
+    qs.set_status("dana", q["id"], "done", answer={"text": "Ship it.", "ideaIds": []}, usage={"input_tokens": 5})
+    got = qs.get("dana", q["id"])
+    assert got["status"] == "done" and got["answer"]["text"] == "Ship it." and "usage" not in got
+    from ideaboard_core.repository import NotFound
+
+    with pytest.raises(NotFound):
+        qs.get("sam", q["id"])
+
+
+# ---- Worker and API -------------------------------------------------------------------------
+
+
+@pytest.fixture
+def worker(ddb_table, monkeypatch):
+    monkeypatch.setenv("TABLE_NAME", "ideaboard-test")
+    import importlib
+
+    import assistant.app as module
+
+    module = importlib.reload(module)
+    module.get_stores.cache_clear()
+    return module
+
+
+def test_worker_answers_and_records_the_result(worker, store):
+    ensure_onboarded(store, "dana", "Ideaboard")
+    qs = AssistantStore("ideaboard-test")
+    q = qs.create("dana", "How many ideas do I have?")
+    status = worker.run({"userId": "dana", "questionId": q["id"]}, FakeClaude(reply(text("You have one idea."))))
+    assert status == "done"
+    got = qs.get("dana", q["id"])
+    assert got["status"] == "done" and got["answer"] == {"text": "You have one idea.", "ideaIds": []}
+
+
+def test_worker_records_a_failure_without_details(worker):
+    qs = AssistantStore("ideaboard-test")
+    q = qs.create("dana", "Hi")
+
+    def boom(_):
+        raise RuntimeError("bedrock down")
+
+    assert worker.run({"userId": "dana", "questionId": q["id"]}, FakeClaude(boom)) == "error"
+    got = qs.get("dana", q["id"])
+    assert got["status"] == "error" and "bedrock" not in got["error"]
+
+
+@pytest.fixture
+def assistant_api(api, monkeypatch):
+    """The API with the assistant configured, and Lambda invocations captured instead of made."""
+    from ideaboard_core.config import get_settings
+
+    monkeypatch.setenv("ASSISTANT_FUNCTION", "ideaboard-test-assistant")
+    monkeypatch.setenv("AI_DAILY_QUESTIONS", "2")
+    get_settings.cache_clear()
+    invoked: list[dict] = []
+    api.get_questions.cache_clear()
+    monkeypatch.setattr(api, "get_lambda", lambda: NS(invoke=lambda **kw: invoked.append(kw)))
+    api.invoked = invoked
+    return api
+
+
+def test_api_starts_a_question_and_returns_its_answer_later(assistant_api):
+    api = assistant_api
+    status, body = req(api, "POST", "/assistant/questions", {"question": "What is due?"})
+    assert status == 202 and body["question"]["status"] == "queued"
+    qid = body["question"]["id"]
+    assert api.invoked[0]["FunctionName"] == "ideaboard-test-assistant" and api.invoked[0]["InvocationType"] == "Event"
+    assert json.loads(api.invoked[0]["Payload"]) == {"userId": "dana", "questionId": qid}
+
+    assert req(api, "GET", f"/assistant/questions/{qid}")[1]["question"]["status"] == "queued"
+    assert req(api, "GET", f"/assistant/questions/{qid}", who=SAM)[0] == 404
+
+
+def test_api_enforces_the_daily_limit_and_checks_the_question(assistant_api):
+    api = assistant_api
+    assert req(api, "POST", "/assistant/questions", {"question": ""})[0] == 400
+    assert req(api, "POST", "/assistant/questions", {"question": "x" * 2001})[0] == 400
+    for _ in range(2):
+        assert req(api, "POST", "/assistant/questions", {"question": "Hi"})[0] == 202
+    status, body = req(api, "POST", "/assistant/questions", {"question": "Hi"})
+    assert status == 429 and body["error"]["code"] == "daily_limit"
+    assert req(api, "POST", "/assistant/questions", {"question": "Hi"}, who=DANA | {"sub": "other"})[0] == 202

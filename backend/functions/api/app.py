@@ -4,6 +4,7 @@ Every route except /health acts for the signed-in person, whose identity comes f
 verified token. The data rules (what is valid, who may see what) live in ideaboard_core.
 """
 
+import json
 from functools import lru_cache
 from http import HTTPStatus
 from typing import Any, Literal
@@ -15,6 +16,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from pydantic import BaseModel, Field, ValidationError
 
 from ideaboard_core import __version__
+from ideaboard_core.assistant_store import MAX_QUESTION, AssistantStore, DailyLimitReached
 from ideaboard_core.auth import principal_from_event
 from ideaboard_core.config import get_settings
 from ideaboard_core.desk_store import MAX_DESCRIPTION, DeskStore, VersionConflict
@@ -34,6 +36,18 @@ MAX_MOVES = 200
 @lru_cache(maxsize=1)
 def get_store() -> DeskStore:
     return DeskStore(get_settings().table_name, default_registry())
+
+
+@lru_cache(maxsize=1)
+def get_questions() -> AssistantStore:
+    return AssistantStore(get_settings().table_name)
+
+
+@lru_cache(maxsize=1)
+def get_lambda() -> Any:
+    import boto3
+
+    return boto3.client("lambda")
 
 
 # ---- Errors -------------------------------------------------------------------------------
@@ -91,6 +105,10 @@ class IdeaPatch(BaseModel):
     description: str | None = Field(default=None, max_length=MAX_DESCRIPTION)
     # Sending null clears the priority.
     priority: Literal["low", "medium", "high"] | None = None
+
+
+class NewQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=MAX_QUESTION)
 
 
 class ItemPatch(BaseModel):
@@ -219,6 +237,43 @@ def delete_item(idea_id: str, item_id: str) -> Response:
 def move_items(idea_id: str) -> dict[str, Any]:
     body = _body(Moves)
     return {"items": get_store().move_items(_user(), idea_id, [m.model_dump() for m in body.moves])}
+
+
+# ---- Assistant ------------------------------------------------------------------------------
+
+
+@app.post("/assistant/questions")
+@tracer.capture_method
+def ask_question() -> Response:
+    """Starts answering a question about the person's ideas; the answer arrives via GET (it can take a while)."""
+    body = _body(NewQuestion)
+    if not body.question.strip():
+        raise ApiError(HTTPStatus.BAD_REQUEST, "invalid_request", "Ask a question first.")
+    settings = get_settings()
+    if not settings.assistant_function:
+        raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "assistant_unavailable", "The assistant is not set up here yet.")
+    user = _user()
+    try:
+        get_questions().take_daily_slot(user, settings.ai_daily_questions)
+    except DailyLimitReached as err:
+        raise ApiError(
+            HTTPStatus.TOO_MANY_REQUESTS,
+            "daily_limit",
+            f"You have asked {settings.ai_daily_questions} questions today, the daily limit. Ask again tomorrow.",
+        ) from err
+    question = get_questions().create(user, body.question)
+    get_lambda().invoke(
+        FunctionName=settings.assistant_function,
+        InvocationType="Event",
+        Payload=json.dumps({"userId": user, "questionId": question["id"]}).encode(),
+    )
+    return _json(HTTPStatus.ACCEPTED, {"question": question})
+
+
+@app.get("/assistant/questions/<question_id>")
+@tracer.capture_method
+def get_question(question_id: str) -> dict[str, Any]:
+    return {"question": get_questions().get(_user(), question_id)}
 
 
 @logger.inject_lambda_context(correlation_id_path=correlation_paths.API_GATEWAY_HTTP)

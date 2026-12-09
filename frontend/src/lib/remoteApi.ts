@@ -6,13 +6,25 @@
  * overwriting someone else's change. Edits to one item are sent one at a time, in order,
  * so a fast typist never races their own previous save.
  */
-import type { DataApi, Dashboard } from './dataApi';
+import type { AssistantReply, DataApi, Dashboard } from './dataApi';
 import type { ApiClient } from './http';
 import type { DeskItem, ID, Idea } from './types';
 
 type WireItem = DeskItem & { version?: number };
 
 const path = (part: string) => encodeURIComponent(part);
+
+interface QuestionWire {
+  id: string;
+  status: 'queued' | 'running' | 'done' | 'error';
+  answer?: AssistantReply;
+  error?: string;
+}
+
+/** How often to check for an answer, and for how long before giving up. */
+export const ASSISTANT_POLL = { intervalMs: 1500, timeoutMs: 150_000 };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function createRemoteApi(request: ApiClient): DataApi {
   const versions = new Map<ID, number>();
@@ -68,6 +80,18 @@ export function createRemoteApi(request: ApiClient): DataApi {
         await request(`/ideas/${path(ideaId)}/items/${path(id)}`, json('DELETE'));
         versions.delete(id);
       }),
+    // The server answers in the background (it can take longer than one request may last): start, then check.
+    askAssistant: async (question) => {
+      let q = (await request<{ question: QuestionWire }>('/assistant/questions', json('POST', { question }))).question;
+      const started = Date.now();
+      while (q.status === 'queued' || q.status === 'running') {
+        if (Date.now() - started > ASSISTANT_POLL.timeoutMs) throw new Error('The assistant is taking too long. Please try again.');
+        await sleep(ASSISTANT_POLL.intervalMs);
+        q = (await request<{ question: QuestionWire }>(`/assistant/questions/${path(q.id)}`)).question;
+      }
+      if (q.status === 'error' || !q.answer) throw new Error(q.error ?? 'The assistant could not answer just now. Please try again.');
+      return q.answer;
+    },
     dashboard: async (): Promise<Dashboard> => {
       const d = await request<Omit<Dashboard, 'items'> & { items: WireItem[] }>('/dashboard');
       return { ...d, items: d.items.map(fromWire) };

@@ -17,6 +17,10 @@ class Settings:
     google_client_secret: pulumi.Input[str] | None = None
     # Public product name. Resource names keep the code name "ideaboard" so a rename never recreates them.
     app_name: str = "Ideaboard"
+    # The assistant: Claude on Amazon Bedrock (model ids as Bedrock names them).
+    ai_model: str = "anthropic.claude-haiku-5-5"
+    ai_fallback_model: str = "anthropic.claude-sonnet-5-5"
+    ai_daily_questions: int = 50
 
     @property
     def prefix(self) -> str:
