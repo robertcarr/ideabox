@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from './App';
+import * as api from './lib/api';
 
 describe('App', () => {
   it('opens the first idea on its desk, with its items', async () => {
@@ -265,6 +266,29 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByRole('region', { name: 'Desk for Garden sensor kit' })).toBeInTheDocument();
     expect(await screen.findByText('This desk is empty')).toBeInTheDocument();
+  });
+
+  it('describes and prioritizes an idea under its title, and Home shows both', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('region', { name: 'Desk for Solar backpack' });
+    const description = screen.getByLabelText('Idea description');
+    await user.clear(description);
+    await user.type(description, 'Charge on the trail');
+
+    const priority = screen.getByRole('group', { name: 'Priority' });
+    expect(within(priority).getByRole('button', { name: 'High' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(priority).getByRole('button', { name: 'Low' }));
+    expect(within(priority).getByRole('button', { name: 'Low' })).toHaveAttribute('aria-pressed', 'true');
+    // Choosing it again clears it.
+    await user.click(within(priority).getByRole('button', { name: 'Low' }));
+    expect(within(priority).getByRole('button', { name: 'Low' })).toHaveAttribute('aria-pressed', 'false');
+    await user.click(within(priority).getByRole('button', { name: 'Medium' }));
+
+    await waitFor(async () => expect((await api.listIdeas()).find((i) => i.id === 'idea-solar')).toMatchObject({ description: 'Charge on the trail', priority: 'medium' }));
+    await user.click(screen.getByRole('tab', { name: 'Home' }));
+    expect(await screen.findByText('Charge on the trail')).toBeInTheDocument();
+    expect(screen.getAllByText('Medium priority').length).toBeGreaterThan(0);
   });
 
   it('deletes an idea after confirming, then shows Home without it', async () => {

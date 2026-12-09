@@ -8,7 +8,16 @@ export interface Idea {
   tags: string[];
   color: IdeaColor;
   createdAt: string;
+  /** A sentence or two about the idea, shown under its title. */
+  description?: string;
+  /** How much this idea matters right now; unset until someone chooses. */
+  priority?: Priority;
 }
+
+export type Priority = 'low' | 'medium' | 'high';
+
+/** What a person can change about an idea. `priority: undefined` clears it. */
+export type IdeaPatch = Partial<Pick<Idea, 'title' | 'tags' | 'description' | 'priority'>>;
 
 export interface Todo {
   id: ID;

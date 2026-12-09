@@ -6,7 +6,7 @@
  */
 import type { ActivityRecord } from './activity';
 import * as local from './api';
-import type { DeskItem, DeskItemPatch, ID, Idea, NewDeskItem } from './types';
+import type { DeskItem, DeskItemPatch, ID, Idea, IdeaPatch, NewDeskItem } from './types';
 
 export interface Dashboard {
   ideas: Idea[];
@@ -18,7 +18,7 @@ export interface DataApi {
   mode: 'local' | 'remote';
   listIdeas(): Promise<Idea[]>;
   createIdea(title: string): Promise<Idea>;
-  updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'tags'>>): Promise<Idea>;
+  updateIdea(id: ID, patch: IdeaPatch): Promise<Idea>;
   deleteIdea(id: ID): Promise<void>;
   listItems(ideaId: ID): Promise<DeskItem[]>;
   createItem(ideaId: ID, input: NewDeskItem): Promise<DeskItem>;

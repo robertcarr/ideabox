@@ -27,6 +27,7 @@ from .repository import IdeaRecord, NotFound
 
 ACTIVITY_DAYS_KEPT = 70
 IDEA_COLORS = ("teal", "amber", "blue", "pink")
+MAX_DESCRIPTION = 280
 
 
 class VersionConflict(Exception):
@@ -64,6 +65,8 @@ class DeskStore:
             "tags": list(rec.get("tags") or []),
             "color": rec.get("color", "teal"),
             "createdAt": rec["createdAt"],
+            "description": rec.get("description", ""),
+            **({"priority": rec["priority"]} if rec.get("priority") else {}),
         }
 
     def _idea_record(self, user_id: str, idea_id: str) -> dict[str, Any]:
@@ -82,7 +85,15 @@ class DeskStore:
                 return out
             kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
-    def create_idea(self, user_id: str, title: str, tags: list[str] | None = None) -> dict[str, Any]:
+    def create_idea(
+        self,
+        user_id: str,
+        title: str,
+        tags: list[str] | None = None,
+        *,
+        description: str = "",
+        priority: str | None = None,
+    ) -> dict[str, Any]:
         existing = len(self.list_idea_dicts(user_id))
         now = _iso(_now())
         idea_id = _new_id("idea")
@@ -97,17 +108,28 @@ class DeskStore:
             "tags": tags or [],
             "color": IDEA_COLORS[existing % len(IDEA_COLORS)],
             "createdAt": now,
+            "description": description.strip()[:MAX_DESCRIPTION],
         }
+        if priority:
+            rec["priority"] = priority
         self.table.put_item(Item=rec, ConditionExpression="attribute_not_exists(PK)")
         self.record_activity(idea_id)
         return self._idea_out(rec)
 
-    def update_idea(self, user_id: str, idea_id: str, title: str | None, tags: list[str] | None) -> dict[str, Any]:
+    def update_idea(self, user_id: str, idea_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        """Applies the fields given: title, tags, description, priority (None clears the priority)."""
         rec = self._idea_record(user_id, idea_id)
-        if title is not None:
-            rec["title"] = title.strip()[:200] or "Untitled idea"
-        if tags is not None:
-            rec["tags"] = tags
+        if changes.get("title") is not None:
+            rec["title"] = changes["title"].strip()[:200] or "Untitled idea"
+        if changes.get("tags") is not None:
+            rec["tags"] = changes["tags"]
+        if changes.get("description") is not None:
+            rec["description"] = changes["description"].strip()[:MAX_DESCRIPTION]
+        if "priority" in changes:
+            if changes["priority"]:
+                rec["priority"] = changes["priority"]
+            else:
+                rec.pop("priority", None)
         self.table.put_item(Item=rec)
         self.record_activity(idea_id)
         return self._idea_out(rec)

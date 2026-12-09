@@ -8,7 +8,7 @@
  */
 import type { DataApi, Dashboard } from './dataApi';
 import type { ApiClient } from './http';
-import type { DeskItem, DeskItemPatch, ID, Idea } from './types';
+import type { DeskItem, ID, Idea } from './types';
 
 type WireItem = DeskItem & { version?: number };
 
@@ -37,7 +37,7 @@ export function createRemoteApi(request: ApiClient): DataApi {
   };
 
   /** JSON drops undefined; send null instead so "remove this field" reaches the server. */
-  const toWire = (patch: DeskItemPatch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined ? null : v]));
+  const toWire = (patch: object) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined ? null : v]));
 
   const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
 
@@ -45,7 +45,8 @@ export function createRemoteApi(request: ApiClient): DataApi {
     mode: 'remote',
     listIdeas: async () => (await request<{ ideas: Idea[] }>('/ideas')).ideas,
     createIdea: async (title) => (await request<{ idea: Idea }>('/ideas', json('POST', { title }))).idea,
-    updateIdea: async (id, patch) => (await request<{ idea: Idea }>(`/ideas/${path(id)}`, json('PATCH', patch))).idea,
+    // An undefined priority means "clear it": send null, which JSON keeps.
+    updateIdea: async (id, patch) => (await request<{ idea: Idea }>(`/ideas/${path(id)}`, json('PATCH', toWire(patch)))).idea,
     deleteIdea: async (id) => {
       await request(`/ideas/${path(id)}`, json('DELETE'));
     },

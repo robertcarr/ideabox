@@ -38,6 +38,8 @@ AWS Accounts:
    -- Allow for new modules and plugins in the site. 
    -- Allow for agents to connect via MCP
 
+
+
 # UI
     - each "idea" should have it's own tab.
     - each tab should allow for text, list, and other rich text formats to be entered. Also an area for a scrapboard drawing area where users can cut & paste images, text, etc and arrange them. Pin up notes, post-it type items. Almost like a visualized desk area.

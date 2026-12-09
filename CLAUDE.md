@@ -41,6 +41,14 @@ Ideaboard is a SaaS website for individuals and groups to collect, organize, doc
         - Recent Errors or events that need attention. Alerts.
         - Email activity
         - 
+- LLM:
+    - We should be able to use any LLM by changing variables and keys
+    - There should be a main context prompt that gets applied to all LLM requests that we can tune as we go. Ideally, this leader prompt should be a business, entrpreneur expert that can guide the user to flesh out new ideas and motivate them to acheive their ideas. We should offer coaching and ideas for success.
+    - Users should be able to "tune" their account's personal prompt that combines with the leader prompt. The user could add specific details about how they like to work, what they needed or what their personal goals are. These two prompts would be combined and used for all requests.
+
+User Experience:
+    - Users should be able to get email reminders about goals, ideas for them and motivation to complete their idea periodically.
+    - In the future, SMS text message reminders and coaching .
 
 
 New Users:

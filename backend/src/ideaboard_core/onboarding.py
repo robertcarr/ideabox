@@ -133,7 +133,13 @@ def ensure_onboarded(store: DeskStore, user_id: str, app_name: str) -> bool:
     # A cheap read first; the conditional write then makes it once-only even if two requests race.
     if store.is_onboarded(user_id) or not store.claim_onboarding(user_id):
         return False
-    idea = store.create_idea(user_id, DEMO_TITLE, tags=["demo"])
+    idea = store.create_idea(
+        user_id,
+        DEMO_TITLE,
+        tags=["demo"],
+        description="A day pack with a clip-off solar panel that charges your phone on the trail.",
+        priority="medium",
+    )
     collection_id: str | None = None
     for item in demo_items(app_name):
         if item.get("containerId") == "@collection":

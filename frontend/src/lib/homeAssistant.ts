@@ -88,6 +88,8 @@ function analyzeIdea(f: IdeaFacts): HomeAnswer {
     f.items.length ? `On the desk: ${contents}.` : 'The desk is empty. Add a note saying what the idea is and who it is for.',
     activityLine(f),
   ];
+  if (f.idea.description?.trim()) points.unshift(`In short: ${f.idea.description.trim()}`);
+  if (f.idea.priority) points.push(`Marked ${f.idea.priority} priority.`);
   if (f.openTodos) points.push(`${plural(f.openTodos, 'open to-do')}.`);
   if (f.overdue.length) points.push(`Overdue: ${f.overdue.map((d) => `${d.text} (${fmtDay(d.date)})`).join('; ')}.`);
   if (f.dueSoon.length) points.push(`Due this week: ${f.dueSoon.map((d) => `${d.text} (${fmtDay(d.date)})`).join('; ')}.`);
@@ -95,7 +97,9 @@ function analyzeIdea(f: IdeaFacts): HomeAnswer {
   if (f.pending) points.push(`${plural(f.pending, 'assistant suggestion')} waiting for you to keep or discard.`);
 
   // Next steps
-  if (!f.items.some((i) => i.kind === 'goal')) points.push('Next step: set a goal, so progress has something to measure against.');
+  if (f.idea.priority === 'high' && (f.activity.level === 'dormant' || f.activity.level === 'quiet'))
+    points.push('Next step: it is marked high priority but has gone quiet. Block an hour for it this week, or lower its priority.');
+  else if (!f.items.some((i) => i.kind === 'goal')) points.push('Next step: set a goal, so progress has something to measure against.');
   else if (f.activity.level === 'dormant' || f.activity.level === 'quiet') points.push('Next step: it has gone quiet. Pick one small to-do and schedule it this week.');
   else if (f.questions.length > f.openTodos) points.push('Next step: turn the open questions into to-dos (the desk assistant can do it for you).');
   return { heading: `Analysis of ${f.idea.title}`, points, ideaIds: [f.idea.id] };

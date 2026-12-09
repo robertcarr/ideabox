@@ -7,7 +7,7 @@
  */
 import { emptyRecord, recordActivity, type ActivityRecord } from './activity';
 import { seedActivity, seedData } from './seed';
-import type { DeskItem, DeskItemPatch, ID, Idea, NewDeskItem } from './types';
+import type { DeskItem, DeskItemPatch, ID, Idea, IdeaPatch, NewDeskItem } from './types';
 import { ideaColors, type IdeaColor } from '../theme/tokens';
 
 const PREFIX = 'ideaboard:v1:';
@@ -119,12 +119,13 @@ export async function createIdea(title: string): Promise<Idea> {
   return idea;
 }
 
-export async function updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'tags' | 'color'>>): Promise<Idea> {
+export async function updateIdea(id: ID, patch: IdeaPatch & Partial<Pick<Idea, 'color'>>): Promise<Idea> {
   await simulateNetwork();
   const ideas = read<Idea[]>(KEYS.ideas, []);
   const index = ideas.findIndex((i) => i.id === id);
   if (index < 0) throw new NotFoundError('Idea');
-  const updated = { ...ideas[index], ...patch };
+  const updated: Idea = { ...ideas[index], ...patch };
+  if (updated.priority === undefined) delete updated.priority;
   ideas[index] = updated;
   write(KEYS.ideas, ideas);
   logActivity(id);

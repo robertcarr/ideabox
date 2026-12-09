@@ -6,7 +6,7 @@ verified token. The data rules (what is valid, who may see what) live in ideaboa
 
 from functools import lru_cache
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Literal
 
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import Response, content_types
@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 from ideaboard_core import __version__
 from ideaboard_core.auth import principal_from_event
 from ideaboard_core.config import get_settings
-from ideaboard_core.desk_store import DeskStore, VersionConflict
+from ideaboard_core.desk_store import MAX_DESCRIPTION, DeskStore, VersionConflict
 from ideaboard_core.http import ApiError, create_router
 from ideaboard_core.items import ItemError
 from ideaboard_core.onboarding import ensure_onboarded
@@ -88,6 +88,9 @@ class NewIdea(BaseModel):
 class IdeaPatch(BaseModel):
     title: str | None = Field(default=None, max_length=200)
     tags: list[str] | None = Field(default=None, max_length=20)
+    description: str | None = Field(default=None, max_length=MAX_DESCRIPTION)
+    # Sending null clears the priority.
+    priority: Literal["low", "medium", "high"] | None = None
 
 
 class ItemPatch(BaseModel):
@@ -159,7 +162,10 @@ def create_idea() -> Response:
 def update_idea(idea_id: str) -> dict[str, Any]:
     body = _body(IdeaPatch)
     tags = None if body.tags is None else [t.strip().lower()[:32] for t in body.tags if t.strip()]
-    return {"idea": get_store().update_idea(_user(), idea_id, body.title, tags)}
+    changes = body.model_dump(include=body.model_fields_set)
+    if tags is not None:
+        changes["tags"] = tags
+    return {"idea": get_store().update_idea(_user(), idea_id, changes)}
 
 
 @app.delete("/ideas/<idea_id>")

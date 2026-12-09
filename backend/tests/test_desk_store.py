@@ -36,7 +36,7 @@ def test_someone_elses_idea_looks_missing_for_every_operation(store):
         lambda: store.create_item("dana", idea["id"], sticky()),
         lambda: store.update_item("dana", idea["id"], item["id"], {"text": "pwned"}),
         lambda: store.delete_item("dana", idea["id"], item["id"]),
-        lambda: store.update_idea("dana", idea["id"], "pwned", None),
+        lambda: store.update_idea("dana", idea["id"], {"title": "pwned"}),
         lambda: store.delete_idea("dana", idea["id"]),
     ):
         with pytest.raises(NotFound):

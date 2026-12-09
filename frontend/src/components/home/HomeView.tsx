@@ -2,6 +2,7 @@ import { Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, Paper, 
 import { useDashboard } from '../../hooks/useDashboard';
 import type { ID } from '../../lib/types';
 import { EmptyState, ErrorState, LoadingState } from '../StateViews';
+import { PriorityBadge } from '../PriorityPicker';
 import { ActivityTile } from './ActivityTile';
 import { HomeAssistant } from './HomeAssistant';
 
@@ -83,7 +84,11 @@ export function HomeView({ onOpenIdea }: { onOpenIdea: (id: ID) => void }) {
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 2 }}>
                 {summaries.map(({ idea, itemCount, openTodos, pendingSuggestions, activity }) => (
                   <Card key={idea.id} variant="outlined">
-                    <CardActionArea onClick={() => onOpenIdea(idea.id)} sx={{ height: '100%' }}>
+                    <CardActionArea
+                      onClick={() => onOpenIdea(idea.id)}
+                      // Content starts at the top, so cards of different lengths line up.
+                      sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' }}
+                    >
                       <CardContent>
                         <Stack spacing={1}>
                           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -92,6 +97,12 @@ export function HomeView({ onOpenIdea }: { onOpenIdea: (id: ID) => void }) {
                               {idea.title}
                             </Typography>
                           </Stack>
+                          {idea.priority && <PriorityBadge priority={idea.priority} />}
+                          {idea.description && (
+                            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                              {idea.description}
+                            </Typography>
+                          )}
                           <Typography variant="body2" color="text.secondary">
                             {itemCount} item{itemCount === 1 ? '' : 's'} · {openTodos} open to-do{openTodos === 1 ? '' : 's'}
                           </Typography>

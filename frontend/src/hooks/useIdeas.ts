@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DataApi } from '../lib/dataApi';
 import { collectGarbage } from '../lib/files';
-import type { ID, Idea, LoadStatus } from '../lib/types';
+import type { ID, Idea, IdeaPatch, LoadStatus } from '../lib/types';
 import { useDataApi } from './dataApi';
 
-type IdeaPatch = Partial<Pick<Idea, 'title' | 'tags'>>;
 const SAVE_DELAY_MS = 400;
 
 export interface UseIdeas {
@@ -13,7 +12,7 @@ export interface UseIdeas {
   error: string | null;
   reload: () => void;
   createIdea: (title: string) => Promise<Idea>;
-  updateIdea: (id: ID, patch: Partial<Pick<Idea, 'title' | 'tags'>>) => Promise<void>;
+  updateIdea: (id: ID, patch: IdeaPatch) => Promise<void>;
   /** Deletes an idea and everything on its desk. Rejects (and keeps it listed) if that fails. */
   deleteIdea: (id: ID) => Promise<void>;
 }

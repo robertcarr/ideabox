@@ -99,6 +99,18 @@ export const activityColors = {
   current: colors.accent,
 } as const;
 
+/**
+ * Idea priority. Always shown with its word, never colour alone.
+ * Contrast on white: high 6.5:1, medium 6.6:1, low 7.0:1.
+ */
+export const priorityColors = {
+  high: colors.error,
+  medium: '#8A5300',
+  low: colors.inkMuted,
+} as const;
+
+export const MAX_IDEA_DESCRIPTION = 280;
+
 /** Marketing homepage layout. */
 export const landing = {
   maxWidth: 1180,

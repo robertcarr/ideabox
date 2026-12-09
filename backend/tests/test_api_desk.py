@@ -105,3 +105,19 @@ def test_bad_request_bodies_are_400(api):
 
 def test_requires_sign_in(api):
     assert req(api, "GET", "/ideas", who=None)[0] == 401
+
+
+def test_idea_description_and_priority(api):
+    idea = req(api, "POST", "/ideas", {"title": "Kit"})[1]["idea"]
+    assert idea["description"] == "" and "priority" not in idea
+    status, body = req(
+        api, "PATCH", f"/ideas/{idea['id']}", {"description": "  Sensors for gardens ", "priority": "high"}
+    )
+    assert status == 200 and body["idea"]["description"] == "Sensors for gardens" and body["idea"]["priority"] == "high"
+    # Other fields are left alone; null clears the priority.
+    body = req(api, "PATCH", f"/ideas/{idea['id']}", {"title": "Garden kit"})[1]
+    assert body["idea"]["priority"] == "high" and body["idea"]["description"] == "Sensors for gardens"
+    body = req(api, "PATCH", f"/ideas/{idea['id']}", {"priority": None})[1]
+    assert "priority" not in body["idea"]
+    assert req(api, "PATCH", f"/ideas/{idea['id']}", {"priority": "urgent"})[0] == 400
+    assert req(api, "PATCH", f"/ideas/{idea['id']}", {"description": "x" * 281})[0] == 400
