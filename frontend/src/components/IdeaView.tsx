@@ -5,6 +5,7 @@ import { useDesk } from '../hooks/useDesk';
 import { WorkspaceContext, type Workspace } from '../hooks/workspace';
 import type { ID, Idea } from '../lib/types';
 import { DeskView } from './desk/DeskView';
+import { IdeaMenu } from './IdeaMenu';
 import { NotesView } from './NotesView';
 import { TimelineView } from './TimelineView';
 
@@ -13,6 +14,7 @@ type View = 'desk' | 'notes' | 'timeline';
 interface Props {
   idea: Idea;
   onUpdate: (id: ID, patch: Partial<Pick<Idea, 'title' | 'tags'>>) => void;
+  onDelete: (id: ID) => Promise<void>;
 }
 
 function normalizeTag(raw: string) {
@@ -73,7 +75,7 @@ function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags: string
 }
 
 /** One idea's tab: header, tags, and the Desk, Notes or Timeline view. */
-export function IdeaView({ idea, onUpdate }: Props) {
+export function IdeaView({ idea, onUpdate, onDelete }: Props) {
   const desk = useDesk(idea.id);
   const [view, setView] = useState<View>('desk');
   const { items, addItem } = desk;
@@ -112,6 +114,7 @@ export function IdeaView({ idea, onUpdate }: Props) {
             />
           ))}
         </Tabs>
+        <IdeaMenu idea={idea} onDelete={() => onDelete(idea.id)} />
       </Stack>
 
       <WorkspaceContext.Provider value={workspace}>

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import * as api from '../lib/api';
 import { prepareImage } from '../lib/images';
 import { canFileIntoFolder, canGoInCollection, canPlaceOnDesk, contentsOf, imageFileName, stripExtension, type FolderDropTarget } from '../lib/deskDrop';
 import { deleteFiles, getFile, putFile } from '../lib/files';
@@ -9,6 +8,8 @@ import { findKind, widthOf } from '../plugins/registry';
 import type { AssistantMove } from '../lib/assistant';
 import type { DeskItem, DeskItemPatch, ID, LoadStatus, NewDeskItem } from '../lib/types';
 import { desk } from '../theme/tokens';
+import { ApiRequestError } from '../lib/http';
+import { useDataApi } from './dataApi';
 
 /** Delay before typing in an item is saved. */
 const SAVE_DELAY = 300;
@@ -72,6 +73,7 @@ export function tiltFor(kind: DeskItem['kind']): number {
 }
 
 export function useDesk(ideaId: ID): UseDesk {
+  const api = useDataApi();
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [items, setItems] = useState<DeskItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +108,7 @@ export function useDesk(ideaId: ID): UseDesk {
     return () => {
       cancelled = true;
     };
-  }, [ideaId]);
+  }, [api, ideaId]);
 
   useEffect(() => {
     setLastRemoved(null);
@@ -123,11 +125,20 @@ export function useDesk(ideaId: ID): UseDesk {
       t.clear();
       patches.clear();
     };
-  }, [ideaId]);
+  }, [api, ideaId]);
 
-  const fail = useCallback((err: unknown) => {
-    setSaveError(err instanceof Error ? err.message : 'Could not save your change.');
-  }, []);
+  const fail = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiRequestError && err.code === 'conflict') {
+        // Someone (or another tab) changed it first: show what is saved now rather than overwrite it.
+        setSaveError('Something on this desk was changed elsewhere, so the latest version is shown. Please redo your last change.');
+        reload();
+        return;
+      }
+      setSaveError(err instanceof Error ? err.message : 'Could not save your change.');
+    },
+    [reload],
+  );
 
   const persist = useCallback(
     (id: ID) => {
@@ -136,7 +147,7 @@ export function useDesk(ideaId: ID): UseDesk {
       timers.current.delete(id);
       if (patch) api.updateItem(ideaId, id, patch).catch(fail);
     },
-    [ideaId, fail],
+    [api, ideaId, fail],
   );
 
   const updateItem = useCallback(
@@ -169,7 +180,7 @@ export function useDesk(ideaId: ID): UseDesk {
         return null;
       }
     },
-    [ideaId, fail],
+    [api, ideaId, fail],
   );
 
   const moveItem = useCallback(
@@ -210,7 +221,7 @@ export function useDesk(ideaId: ID): UseDesk {
       setLastRemoved(item);
       api.deleteItem(ideaId, id).catch(fail);
     },
-    [ideaId, fail],
+    [api, ideaId, fail],
   );
 
   const undoRemove = useCallback(() => {
@@ -219,7 +230,7 @@ export function useDesk(ideaId: ID): UseDesk {
     setLastRemoved(null);
     setItems((list) => [...list, item]);
     api.restoreItem(item).catch(fail);
-  }, [lastRemoved, fail]);
+  }, [api, lastRemoved, fail]);
 
   const keepItem = useCallback((id: ID) => updateItem(id, { pending: false, reason: undefined }), [updateItem]);
 
@@ -228,7 +239,7 @@ export function useDesk(ideaId: ID): UseDesk {
       setItems((list) => list.filter((i) => i.id !== id));
       api.deleteItem(ideaId, id).catch(fail);
     },
-    [ideaId, fail],
+    [api, ideaId, fail],
   );
 
   const addSuggestions = useCallback(
@@ -264,7 +275,7 @@ export function useDesk(ideaId: ID): UseDesk {
       setItems((list) => list.map((i) => (byId.has(i.id) ? { ...i, x: byId.get(i.id)!.x, y: byId.get(i.id)!.y } : i)));
       api.moveItems(ideaId, moves).catch(fail);
     },
-    [ideaId, fail],
+    [api, ideaId, fail],
   );
 
   const moveIntoFolder = useCallback(
@@ -291,7 +302,7 @@ export function useDesk(ideaId: ID): UseDesk {
         return false;
       }
     },
-    [ideaId, updateItem, fail],
+    [api, ideaId, updateItem, fail],
   );
 
   const moveOutOfFolder = useCallback(

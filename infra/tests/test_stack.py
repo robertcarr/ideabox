@@ -139,11 +139,14 @@ def test_platform_admins_group_exists():
 # ---- API ----------------------------------------------------------------------------
 
 
-def test_only_health_is_public_and_me_needs_a_jwt():
+def test_only_health_is_public_and_every_other_route_needs_a_jwt():
     routes = {r.inputs["routeKey"]: r.inputs for r in of_type(synth(), "aws:apigatewayv2/route:Route")}
     assert routes["GET /health"]["authorizationType"] == "NONE"
-    assert routes["GET /me"]["authorizationType"] == "JWT"
-    assert routes["GET /me"].get("authorizerId")
+    for key, route in routes.items():
+        if key != "GET /health":
+            assert route["authorizationType"] == "JWT", key
+            assert route.get("authorizerId"), key
+    assert {"GET /dashboard", "POST /ideas/{ideaId}/items", "PATCH /ideas/{ideaId}/items/{itemId}"} <= set(routes)
 
 
 def test_jwt_authorizer_trusts_our_user_pool_and_client():

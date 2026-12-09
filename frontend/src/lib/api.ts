@@ -131,6 +131,19 @@ export async function updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'ta
   return updated;
 }
 
+/** Deletes an idea with everything on its desk and its activity. */
+export async function deleteIdea(id: ID): Promise<void> {
+  await simulateNetwork();
+  const ideas = read<Idea[]>(KEYS.ideas, []);
+  if (!ideas.some((i) => i.id === id)) throw new NotFoundError('Idea');
+  write(
+    KEYS.ideas,
+    ideas.filter((i) => i.id !== id),
+  );
+  localStorage.removeItem(KEYS.items(id));
+  localStorage.removeItem(KEYS.activity(id));
+}
+
 // ---- Desk items --------------------------------------------------------------
 
 export async function listItems(ideaId: ID): Promise<DeskItem[]> {
@@ -214,4 +227,10 @@ export async function deleteItem(ideaId: ID, id: ID): Promise<void> {
 export async function listActivity(): Promise<Record<ID, ActivityRecord>> {
   const ideas = await listIdeas();
   return Object.fromEntries(ideas.map((i) => [i.id, read<ActivityRecord>(KEYS.activity(i.id), emptyRecord())]));
+}
+
+/** Everything Home shows, in one call (the same shape as the server's GET /dashboard). */
+export async function dashboard(): Promise<{ ideas: Idea[]; items: DeskItem[]; activity: Record<ID, ActivityRecord> }> {
+  const [ideas, items, activity] = await Promise.all([listIdeas(), listAllItems(), listActivity()]);
+  return { ideas, items, activity };
 }

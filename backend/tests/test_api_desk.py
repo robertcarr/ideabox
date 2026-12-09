@@ -1,0 +1,107 @@
+"""The ideas and items API, end to end through the Lambda handler, with moto DynamoDB."""
+
+import json
+
+import pytest
+
+from tests.test_api import FakeContext, http_event
+
+DANA = {"sub": "dana"}
+SAM = {"sub": "sam"}
+
+
+@pytest.fixture
+def api(ddb_table, monkeypatch):
+    monkeypatch.setenv("STAGE", "test")
+    monkeypatch.setenv("TABLE_NAME", "ideaboard-test")
+    monkeypatch.setenv("POWERTOOLS_TRACE_DISABLED", "true")
+    import importlib
+
+    import api.app as module
+
+    module = importlib.reload(module)
+    module.get_store.cache_clear()
+    return module
+
+
+def req(api, method, path, body=None, who=DANA):
+    event = http_event(path, method=method, claims=who)
+    if body is not None:
+        event["body"] = json.dumps(body)
+    res = api.handler(event, FakeContext())
+    return res["statusCode"], (json.loads(res["body"]) if res.get("body") else None)
+
+
+def test_first_visit_gets_the_demo_idea_then_crud(api):
+    status, body = req(api, "GET", "/ideas")
+    assert status == 200 and [i["title"] for i in body["ideas"]] == ["Demo: Solar backpack"]
+
+    status, body = req(api, "POST", "/ideas", {"title": "Garden sensor"})
+    assert status == 201
+    idea = body["idea"]
+    status, body = req(api, "PATCH", f"/ideas/{idea['id']}", {"tags": ["IoT ", "garden"]})
+    assert body["idea"]["tags"] == ["iot", "garden"]
+
+    status, body = req(
+        api, "POST", f"/ideas/{idea['id']}/items", {"kind": "sticky", "text": "Soil probe?", "color": "pink"}
+    )
+    assert status == 201
+    item = body["item"]
+    status, body = req(
+        api, "PATCH", f"/ideas/{idea['id']}/items/{item['id']}", {"patch": {"text": "Soil probe"}, "version": 1}
+    )
+    assert status == 200 and body["item"]["version"] == 2
+
+    status, body = req(
+        api, "PATCH", f"/ideas/{idea['id']}/items/{item['id']}", {"patch": {"text": "stale"}, "version": 1}
+    )
+    assert status == 409 and body["error"]["code"] == "conflict" and body["current"]["text"] == "Soil probe"
+
+    status, _ = req(api, "POST", f"/ideas/{idea['id']}/moves", {"moves": [{"id": item["id"], "x": 50, "y": 60}]})
+    assert status == 200
+    status, _ = req(api, "DELETE", f"/ideas/{idea['id']}/items/{item['id']}")
+    assert status == 204
+    status, body = req(api, "PUT", f"/ideas/{idea['id']}/items/{item['id']}", {**item, "text": "Back"})
+    assert status == 200 and body["item"]["text"] == "Back"
+
+    status, body = req(api, "GET", "/dashboard")
+    assert status == 200 and len(body["ideas"]) == 2 and body["activity"]
+
+    status, _ = req(api, "DELETE", f"/ideas/{idea['id']}")
+    assert status == 204
+    assert [i["title"] for i in req(api, "GET", "/ideas")[1]["ideas"]] == ["Demo: Solar backpack"]
+
+
+def test_other_peoples_ideas_are_404(api):
+    idea = req(api, "POST", "/ideas", {"title": "Sam's"}, who=SAM)[1]["idea"]
+    assert req(api, "GET", f"/ideas/{idea['id']}/items")[0] == 404
+    assert req(api, "DELETE", f"/ideas/{idea['id']}")[0] == 404
+    assert req(api, "GET", f"/ideas/{idea['id']}/items", who=SAM)[0] == 200
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "code"),
+    [
+        ({"kind": "sticky", "text": "x", "color": "neon"}, 400, "invalid_item"),
+        ({"kind": "nope"}, 400, "invalid_item"),
+        (
+            {"kind": "image", "src": "data:image/webp;base64," + "A" * 400_000, "naturalWidth": 9, "naturalHeight": 9},
+            413,
+            "too_large",
+        ),
+    ],
+)
+def test_bad_items_get_clear_errors(api, body, status, code):
+    idea = req(api, "POST", "/ideas", {"title": "I"})[1]["idea"]
+    got_status, got = req(api, "POST", f"/ideas/{idea['id']}/items", body)
+    assert (got_status, got["error"]["code"]) == (status, code)
+
+
+def test_bad_request_bodies_are_400(api):
+    idea = req(api, "POST", "/ideas", {"title": "I"})[1]["idea"]
+    assert req(api, "POST", f"/ideas/{idea['id']}/moves", {"moves": "nope"})[0] == 400
+    assert req(api, "PATCH", f"/ideas/{idea['id']}", {"tags": ["x"] * 50})[0] == 400
+
+
+def test_requires_sign_in(api):
+    assert req(api, "GET", "/ideas", who=None)[0] == 401

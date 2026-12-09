@@ -266,4 +266,23 @@ describe('App', () => {
     expect(await screen.findByRole('region', { name: 'Desk for Garden sensor kit' })).toBeInTheDocument();
     expect(await screen.findByText('This desk is empty')).toBeInTheDocument();
   });
+
+  it('deletes an idea after confirming, then shows Home without it', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('region', { name: 'Desk for Solar backpack' });
+    await user.click(screen.getByRole('button', { name: 'Idea options' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete idea…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete “Solar backpack”?' });
+    // Cancel changes nothing.
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('tab', { name: /Solar backpack/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Idea options' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete idea…' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete idea' }));
+    expect(await screen.findByRole('region', { name: 'Up next, all ideas' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Solar backpack/ })).not.toBeInTheDocument();
+  });
 });

@@ -15,16 +15,19 @@ npm run dev        # http://localhost:5173
 |---|---|
 | `npm run dev` | Dev server with hot reload |
 | `npm test` | Unit and component tests (Vitest + Testing Library, jsdom) |
+| `npm run e2e` | Browser tests of desk dragging (Playwright). With a system Chromium: `CHROMIUM_PATH=/usr/bin/chromium npm run e2e` |
 | `npm run typecheck` | TypeScript, no emit |
 | `npm run lint` | oxlint |
 | `npm run build` | Production build into `dist/` |
 
-Data lives in your browser's localStorage under `ideaboard:v1:*` (folder file contents in IndexedDB, `ideaboard-files`), seeded with three sample ideas on first load (including a *Parts budget* spreadsheet on the Solar backpack desk).
+**Where data lives.** Once someone is signed in (a deployed build), ideas and desk items are saved on the server through the API (`lib/remoteApi.ts`). Without sign-in configured (local development and tests) the same code uses browser storage (`lib/api.ts`); hooks get whichever one applies from `useDataApi()`.
+
+In browser storage, data lives in your browser's localStorage under `ideaboard:v1:*` (folder file contents in IndexedDB, `ideaboard-files`), seeded with three sample ideas on first load (including a *Parts budget* spreadsheet on the Solar backpack desk).
 To start over, run `Object.keys(localStorage).filter(k => k.startsWith('ideaboard:')).forEach(k => localStorage.removeItem(k))` in the browser console and reload.
 
 ## What works
 
-- **Idea tabs**: one tab per idea, plus Home. Use **+** to create an idea, and click the title to rename it.
+- **Idea tabs**: one tab per idea, plus Home. Use **+** to create an idea, click the title to rename it, and use the ⋯ button beside the views to delete it.
 - **Tags**: add and remove tags on each idea.
 - **Desk**:
   - add notes (rich text), sticky notes, to-do lists (with due dates), goals (with progress), reminders, spreadsheets, Google Sheet embeds, folders, website links and desk folders
@@ -137,6 +140,7 @@ Components hold no business logic, following the UI rules in ARCHITECTURE.md: th
 ## Known limits
 
 - Single user: sharing, roles and invites are not built yet.
-- Images are stored as data URLs in localStorage, which fills up after a few large images; the app shows an error when storage is full. Production will upload to S3.
+- Images are stored as data URLs inside items: in localStorage this fills up after a few large images, and the server refuses items over 350 KB. M2 moves images to S3.
+- Folder file contents stay in this browser (IndexedDB) even when signed in, until M2.
 - The desk has a fixed size (2400 × 1600). There is no zoom yet.
 - The production bundle is about 1 MB (311 KB gzipped) and has not been code-split.

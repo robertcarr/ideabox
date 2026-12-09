@@ -24,7 +24,7 @@ export default function App() {
 }
 
 function Workspace() {
-  const { status, ideas, error, reload, createIdea, updateIdea } = useIdeas();
+  const { status, ideas, error, reload, createIdea, updateIdea, deleteIdea } = useIdeas();
   const [selected, setSelected] = useState<ID | null>(null);
 
   // Until someone picks a tab, open the first idea's desk.
@@ -56,7 +56,15 @@ function Workspace() {
         )}
         {status === 'ready' &&
           (idea ? (
-            <IdeaView key={idea.id} idea={idea} onUpdate={updateIdea} />
+            <IdeaView
+              key={idea.id}
+              idea={idea}
+              onUpdate={updateIdea}
+              onDelete={async (id) => {
+                await deleteIdea(id);
+                setSelected(HOME);
+              }}
+            />
           ) : (
             <HomeView onOpenIdea={setSelected} />
           ))}

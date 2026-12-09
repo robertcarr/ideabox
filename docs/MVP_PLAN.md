@@ -55,7 +55,7 @@ The prototype was built to be swapped onto a real backend. Most of it stays; som
 | | Kind-specific `switch` statements spread across ~7 files → one item-kind registry (§9) |
 | | Bundle is ~1 MB: code-split the editor, tree view, and admin area |
 
-**Known gap to close first:** drag-and-drop on the desk (moving items, into and out of folders and desk folders) has only been exercised in jsdom tests, never in a real browser. Playwright end-to-end tests for these flows are part of M1.
+**Known gap to close first:** drag-and-drop on the desk (moving items, into and out of folders and desk folders) has only been exercised in jsdom tests, never in a real browser. Playwright end-to-end tests for these flows are part of M1. *(Started in M1: `frontend/e2e/` covers moving a sticky and dropping it into a desk folder.)*
 
 ---
 
@@ -354,6 +354,17 @@ Each milestone ends with something running on `staging` that can be demoed. Size
 - [x] Public homepage for signed-out visitors (also at `/welcome`)
 - [ ] Google OAuth client (needs a Google Cloud project)
 - [ ] Sign in on the deployed app and call `GET /me`: the M0 exit check
+
+**M1 (built, not yet deployed):**
+- [x] DynamoDB desk store: ideas (owner-scoped), items with a version each (an edit based on an old version gets 409), desk moves in one call, activity counted per day on the server (kept 70 days), whole-idea delete
+- [x] Every item validated by its kind's plugin model plus the platform's fields; 350 KB cap per item (413 for larger images until M2)
+- [x] API: `GET /dashboard`, ideas CRUD, items CRUD, `POST /ideas/{id}/moves`; all behind the JWT authorizer; 63 backend tests, 18 infra tests
+- [x] Demo idea for new accounts (*Demo: Solar backpack*), created once per person on first load, with every popular widget
+- [x] Frontend data layer (`lib/dataApi.ts`): the API when signed in, browser storage otherwise; versions, ordered edits and conflicts handled inside `lib/remoteApi.ts`; Home in one call
+- [x] Delete idea (⋯ menu next to the views, with confirmation)
+- [x] Playwright tests for dragging on the desk (`npm run e2e`, opt-in in `scripts/check.sh e2e`)
+- [ ] Deploy to dev and check a signed-in round trip
+- [ ] More e2e: dragging images into and out of file folders
 
 ### After the MVP: MCP (D8)
 
