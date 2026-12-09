@@ -1,0 +1,18 @@
+# Stack "dev" -> AWS account 476474658599 (see ARCHITECTURE.md). Anything else is refused.
+config:
+  aws:region: us-west-2
+  aws:allowedAccountIds:
+    - "476474658599"
+  aws:defaultTags:
+    tags:
+      Project: ideaboard
+      Stage: dev
+      ManagedBy: pulumi
+  ideaboard:stage: dev
+  # The product name people see (page title, emails, MCP server name). Safe to change at any time.
+  ideaboard:appName: Ideaboard
+  # Google sign-in: set both to enable it (the secret with --secret):
+  #   pulumi config set ideaboard:googleClientId <id>
+  #   pulumi config set --secret ideaboard:googleClientSecret <secret>
+secretsprovider: awskms://alias/ideaboard-pulumi-secrets?region=us-west-2
+encryptedkey: AQICAHgRnZZEmNFthQpE3lZWdVUIbFAaAL1L+eZdBgE7NJPfUQERBm9Z54/+kmsSDViUEPcaAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMpfHJgjV9MFQhryX5AgEQgDt/GMkYOE5EdSKxo1XOKw+mv1XdgkOEJGFBSaIXhLqljHALZkq37Bn2xGgf3Ik/Nvb1k9lS5hmg0yhQEA==

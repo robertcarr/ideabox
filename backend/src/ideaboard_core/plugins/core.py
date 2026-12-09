@@ -1,0 +1,261 @@
+"""The core plugin: models for the built-in kinds, and the tools that read and suggest."""
+
+import re
+from datetime import date, datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from .base import ItemModel, KindSpec, Plugin, ToolContext, ToolSpec
+
+Text = Field(default="", max_length=5_000)
+Title = Field(default="", max_length=200)
+
+
+class Todo(BaseModel):
+    id: str = Field(max_length=100)
+    text: str = Field(default="", max_length=1_000)
+    done: bool = False
+    due: date | None = None
+
+
+class FolderEntry(BaseModel):
+    id: str = Field(max_length=100)
+    parentId: str | None = None  # noqa: N815 (matches the item JSON)
+    type: Literal["folder", "file"]
+    name: str = Field(max_length=100)
+    createdAt: datetime  # noqa: N815
+    size: int | None = Field(default=None, ge=0)
+    mime: str | None = Field(default=None, max_length=200)
+    blobKey: str | None = Field(default=None, max_length=300)  # noqa: N815
+
+
+class Note(ItemModel):
+    kind: Literal["note"]
+    title: str = Title
+    html: str = Field(default="", max_length=200_000)
+
+
+class Sticky(ItemModel):
+    kind: Literal["sticky"]
+    text: str = Text
+    color: Literal["yellow", "pink", "blue", "green"] = "yellow"
+
+
+class Image(ItemModel):
+    kind: Literal["image"]
+    src: str = Field(max_length=5_000_000)  # an S3 key from M2; data URLs in the prototype
+    alt: str = Field(default="", max_length=500)
+    caption: str = Field(default="", max_length=500)
+    naturalWidth: int = Field(ge=1)  # noqa: N815
+    naturalHeight: int = Field(ge=1)  # noqa: N815
+
+
+class Todos(ItemModel):
+    kind: Literal["todos"]
+    title: str = Title
+    todos: list[Todo] = Field(default_factory=list, max_length=500)
+
+
+class Goal(ItemModel):
+    kind: Literal["goal"]
+    title: str = Title
+    done: int = Field(default=0, ge=0)
+    total: int = Field(default=3, ge=1, le=1_000)
+
+
+class Reminder(ItemModel):
+    kind: Literal["reminder"]
+    text: str = Text
+    at: datetime
+
+
+class Sheet(ItemModel):
+    kind: Literal["sheet"]
+    title: str = Title
+    cells: list[list[str]] = Field(max_length=30)
+
+
+class Embed(ItemModel):
+    kind: Literal["embed"]
+    title: str = Title
+    url: str = Field(default="", max_length=2_000)
+
+
+class Folder(ItemModel):
+    kind: Literal["folder"]
+    title: str = Title
+    entries: list[FolderEntry] = Field(default_factory=list, max_length=2_000)
+
+
+class Link(ItemModel):
+    kind: Literal["link"]
+    url: str = Field(default="", max_length=2_000)
+    title: str = Title
+
+
+class Collection(ItemModel):
+    kind: Literal["collection"]
+    title: str = Title
+    open: bool = False
+
+
+# Each built-in kind, and the fields that hold its words.
+KIND_TEXT: list[tuple[type[ItemModel], tuple[str, ...]]] = [
+    (Note, ("title", "html")),
+    (Sticky, ("text",)),
+    (Image, ("alt", "caption")),
+    (Todos, ("title", "todos")),
+    (Goal, ("title",)),
+    (Reminder, ("text",)),
+    (Sheet, ("title", "cells")),
+    (Embed, ("title",)),
+    (Folder, ("title", "entries")),
+    (Link, ("title", "url")),
+    (Collection, ("title",)),
+]
+
+# Fields every stored item has (position, authorship, review state); plugins only describe content.
+BASE_FIELDS = {"id", "ideaId", "x", "y", "z", "rotation", "createdBy", "pending", "reason", "sourceId", "containerId"}
+
+_TAGS = re.compile(r"<[^>]+>")
+
+
+def item_text(item: dict[str, Any], fields: tuple[str, ...] | None = None) -> str:
+    """Plain text of an item for AI and MCP readers: its text fields, with HTML tags stripped.
+
+    `fields` is the kind's text_fields; without them, every string field except platform ones is read.
+    """
+    keys = fields if fields else tuple(k for k in item if k not in BASE_FIELDS | {"kind", "src", "blobKey"})
+    parts: list[str] = []
+    for key in keys:
+        value = item.get(key)
+        if isinstance(value, str) and value.strip():
+            parts.append(_TAGS.sub(" ", value).strip())
+        elif isinstance(value, list):
+            for v in value:
+                if isinstance(v, str) and v.strip():
+                    parts.append(v)
+                elif isinstance(v, dict) and isinstance(v.get("text") or v.get("name"), str):
+                    parts.append(v.get("text") or v.get("name"))
+                elif isinstance(v, list):
+                    parts.append(" | ".join(str(c) for c in v if c))
+    return re.sub(r"\s+", " ", " · ".join(p for p in parts if p)).strip()
+
+
+# ---- Tools ----------------------------------------------------------------------------
+
+
+class NoInput(BaseModel):
+    pass
+
+
+class IdeaInput(BaseModel):
+    idea_id: str = Field(description="The idea's id, from list_ideas.", max_length=200)
+
+
+class SuggestInput(BaseModel):
+    idea_id: str = Field(description="The idea to add the suggestion to.", max_length=200)
+    item: dict[str, Any] = Field(
+        description="The item's content, e.g. {'kind': 'sticky', 'text': '…'}. See list_item_kinds."
+    )
+    reason: str = Field(description="Why you suggest it; shown to the person.", max_length=500)
+
+
+def _list_ideas(ctx: ToolContext, _: NoInput) -> dict[str, Any]:
+    ideas = ctx.repo.list_ideas(ctx.principal.user_id)
+    return {
+        "ideas": [
+            {
+                "id": i.id,
+                "title": i.title,
+                "tags": i.tags,
+                "itemCount": len(ctx.repo.list_items(ctx.principal.user_id, i.id)),
+            }
+            for i in ideas
+        ]
+    }
+
+
+def _get_idea(ctx: ToolContext, args: IdeaInput) -> dict[str, Any]:
+    from .registry import default_registry
+
+    registry = default_registry()
+    idea = ctx.repo.get_idea(ctx.principal.user_id, args.idea_id)
+    items = ctx.repo.list_items(ctx.principal.user_id, idea.id)
+    return {
+        "idea": {"id": idea.id, "title": idea.title, "tags": idea.tags},
+        "items": [
+            {
+                "id": i["id"],
+                "kind": i["kind"],
+                "text": item_text(i, spec.text_fields if (spec := registry.kind(i["kind"])) else None),
+                "pending": bool(i.get("pending")),
+            }
+            for i in items
+        ],
+    }
+
+
+def _list_item_kinds(ctx: ToolContext, _: NoInput) -> dict[str, Any]:
+    from .registry import default_registry  # the registry this deployment uses
+
+    registry = default_registry()
+    return {"kinds": {k: registry._kinds[k].model.model_json_schema() for k in registry.kinds}}  # noqa: SLF001
+
+
+def _suggest_item(ctx: ToolContext, args: SuggestInput) -> dict[str, Any]:
+    from .registry import default_registry
+
+    content = {k: v for k, v in args.item.items() if k not in BASE_FIELDS}
+    model = default_registry().validate_item(content)
+    stored = ctx.repo.add_item(
+        ctx.principal.user_id,
+        args.idea_id,
+        {**model.model_dump(mode="json"), "pending": True, "createdBy": "assistant", "reason": args.reason},
+    )
+    return {
+        "suggested": {"id": stored["id"], "kind": stored["kind"]},
+        "note": "Added as a suggestion for the person to keep or discard.",
+    }
+
+
+def core_plugin() -> Plugin:
+    return Plugin(
+        id="core",
+        name="Core widgets",
+        version="1.0.0",
+        kinds=[KindSpec(m.model_fields["kind"].annotation.__args__[0], m, fields) for m, fields in KIND_TEXT],
+        tools=[
+            ToolSpec(
+                "list_ideas",
+                "List ideas",
+                "Lists the ideas you can see, with their tags and item counts.",
+                NoInput,
+                _list_ideas,
+            ),
+            ToolSpec(
+                "get_idea",
+                "Read an idea",
+                "Returns one idea and the text of every item on its desk.",
+                IdeaInput,
+                _get_idea,
+            ),
+            ToolSpec(
+                "list_item_kinds",
+                "List item kinds",
+                "Returns the JSON schema of every kind of desk item, for building suggestions.",
+                NoInput,
+                _list_item_kinds,
+            ),
+            ToolSpec(
+                "suggest_item",
+                "Suggest an item",
+                "Adds an item to an idea's desk as a suggestion. "
+                "The person keeps or discards it; nothing changes without them.",
+                SuggestInput,
+                _suggest_item,
+                access="suggest",
+            ),
+        ],
+    )

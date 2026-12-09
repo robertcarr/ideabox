@@ -1,0 +1,110 @@
+/**
+ * Design tokens for the Desk direction.
+ *
+ * Every colour, size and font in the UI comes from here (via the MUI theme).
+ * Components must not hard-code colours, spacing or font sizes: see the
+ * "Hard UI rules" in ARCHITECTURE.md.
+ *
+ * Contrast notes (WCAG AA):
+ * - ink (#1D2420) on desk (#E7ECE8): 13.6:1
+ * - inkMuted (#4E5B54) on surface (#FFFFFF): 7.0:1, on desk: 5.9:1
+ * - white on accent (#0F6B5C): 6.4:1
+ * - chromeTextMuted (#D5DDD8) on chrome (#1D2420): 11.9:1
+ * - ink on every sticky colour: above 10:1
+ */
+export const colors = {
+  ink: '#1D2420',
+  inkMuted: '#4E5B54',
+  surface: '#FFFFFF',
+  desk: '#E7ECE8',
+  deskDot: '#C3CDC6',
+  line: '#C3CDC6',
+  accent: '#0F6B5C',
+  accentDark: '#0A4A40',
+  accentTint: '#CFE6DF',
+  suggestionTint: '#F4FAF8',
+  chrome: '#1D2420',
+  chromeText: '#FFFFFF',
+  chromeTextMuted: '#D5DDD8',
+  chromeLine: '#5C6A63',
+  error: '#B3261E',
+  imageTint: '#DDE4F2',
+} as const;
+
+export const stickyColors = {
+  yellow: '#FFE48A',
+  pink: '#FFC9D6',
+  blue: '#BFE0FF',
+  green: '#C8EDC0',
+} as const;
+
+/** Dot colours used to tell idea tabs apart. Each also differs in lightness. */
+export const ideaColors = {
+  teal: '#0F6B5C',
+  amber: '#F2B84B',
+  blue: '#8FB8FF',
+  pink: '#E86A92',
+} as const;
+
+export const fonts = {
+  body: '"DM Sans", system-ui, sans-serif',
+  handwriting: '"Caveat", cursive',
+} as const;
+
+export const radii = {
+  sm: 6,
+  md: 10,
+  lg: 16,
+} as const;
+
+/** Desk geometry, in CSS pixels. */
+export const desk = {
+  width: 2400,
+  height: 1600,
+  dotSpacing: 24,
+  keyboardStep: 8,
+  keyboardBigStep: 40,
+  itemWidth: {
+    note: 360,
+    sticky: 200,
+    image: 260,
+    todos: 320,
+    goal: 300,
+    reminder: 280,
+    sheet: 520,
+    embed: 600,
+    folder: 380,
+    link: 300,
+    collection: 140,
+  },
+  /** Width of a desk folder while it is open and listing its contents. */
+  collectionOpenWidth: 320,
+  /** Indent per level in folder trees. */
+  treeIndent: 20,
+  /** Tallest a folder tree grows before it scrolls. */
+  treeMaxHeight: 320,
+  /** Height of an embedded Google Sheet. */
+  embedHeight: 380,
+  stickyMinHeight: 160,
+  /** Longest edge, in px, that pasted images are scaled down to before saving. */
+  maxImageEdge: 1000,
+} as const;
+
+/**
+ * Activity sparklines on Home: one teal hue, two steps. Validated with the dataviz
+ * skill's script against the card surface (#FFFFFF): both >= 3:1, ΔE 16.9 apart.
+ */
+export const activityColors = {
+  past: '#6F958B',
+  current: colors.accent,
+} as const;
+
+/** Marketing homepage layout. */
+export const landing = {
+  maxWidth: 1180,
+  /** The animated desk illustration in the hero. */
+  heroDesk: { width: 560, height: 440 },
+} as const;
+
+export type StickyColor = keyof typeof stickyColors;
+export type IdeaColor = keyof typeof ideaColors;

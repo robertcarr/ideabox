@@ -1,0 +1,219 @@
+/**
+ * The core plugin: every built-in kind of desk item. It uses exactly the same contract
+ * as any other plugin (see ../types.ts), so nothing here is privileged.
+ */
+import AlarmIcon from '@mui/icons-material/AlarmOutlined';
+import ChecklistIcon from '@mui/icons-material/Checklist';
+import FlagIcon from '@mui/icons-material/FlagOutlined';
+import FilesIcon from '@mui/icons-material/FolderOutlined';
+import GoogleSheetIcon from '@mui/icons-material/GridOnOutlined';
+import ImageIcon from '@mui/icons-material/ImageOutlined';
+import LinkIcon from '@mui/icons-material/Link';
+import NotesIcon from '@mui/icons-material/NotesOutlined';
+import StickyIcon from '@mui/icons-material/StickyNote2Outlined';
+import TableIcon from '@mui/icons-material/TableChartOutlined';
+import DeskFolderIcon from '@mui/icons-material/FolderSpecialOutlined';
+import { CollectionBody } from '../../components/items/CollectionBody';
+import { FolderBody } from '../../components/items/FolderBody';
+import { GoalBody, ImageBody, NoteBody, ReminderBody, StickyBody, TodosBody } from '../../components/items/ItemBodies';
+import { LinkBody } from '../../components/items/LinkBody';
+import { EmbedBody, SheetBody } from '../../components/items/SheetBodies';
+import { parseGoogleSheetsUrl } from '../../lib/embed';
+import { treeToText } from '../../lib/folders';
+import { isLikelyUrl, normalizeUrl } from '../../lib/links';
+import { emptyGrid, parseTabular, sheetToText } from '../../lib/sheet';
+import { htmlToText } from '../../lib/text';
+import { desk, stickyColors, type StickyColor } from '../../theme/tokens';
+import type { KindDefinition, Plugin } from '../types';
+
+const note: KindDefinition<'note'> = {
+  kind: 'note',
+  name: 'Note',
+  handleLabel: 'Note',
+  icon: NotesIcon,
+  width: desk.itemWidth.note,
+  summary: (i) => i.title,
+  toText: (i) => `${i.title}\n${htmlToText(i.html)}`,
+  estimateHeight: (i) => 120 + Math.ceil(htmlToText(i.html).length / 45) * 24,
+  layoutOrder: 10,
+  Body: NoteBody,
+  create: () => ({ kind: 'note', title: '', html: '<p></p>' }),
+  toolbar: { label: 'Add note', order: 10 },
+};
+
+const sticky: KindDefinition<'sticky'> = {
+  kind: 'sticky',
+  name: 'Sticky note',
+  icon: StickyIcon,
+  width: desk.itemWidth.sticky,
+  summary: (i) => i.text,
+  toText: (i) => i.text,
+  estimateHeight: () => desk.stickyMinHeight + 24,
+  layoutOrder: 90,
+  Body: StickyBody,
+  frame: (i) => ({ background: `sticky.${i.color}`, card: false }),
+  menuActions: (i, update) =>
+    (Object.keys(stickyColors) as StickyColor[]).filter((c) => c !== i.color).map((c) => ({ label: `Make it ${c}`, onSelect: () => update({ color: c }) })),
+  create: () => ({ kind: 'sticky', text: '', color: 'yellow' }),
+  toolbar: { label: 'Add sticky note', order: 20 },
+};
+
+const image: KindDefinition<'image'> = {
+  kind: 'image',
+  name: 'Image',
+  icon: ImageIcon,
+  width: desk.itemWidth.image,
+  summary: (i) => i.caption || i.alt,
+  toText: (i) => `${i.alt}\n${i.caption}`,
+  estimateHeight: (i) => Math.round((desk.itemWidth.image * i.naturalHeight) / Math.max(1, i.naturalWidth)) + 90,
+  layoutOrder: 100,
+  Body: ImageBody,
+  frame: () => ({ card: false }),
+  // Images come from a file or the clipboard, not an empty "Add" button.
+};
+
+const todos: KindDefinition<'todos'> = {
+  kind: 'todos',
+  name: 'To-do list',
+  handleLabel: 'To-dos',
+  icon: ChecklistIcon,
+  width: desk.itemWidth.todos,
+  summary: (i) => i.title,
+  toText: (i) => [i.title, ...i.todos.map((t) => t.text)].join('\n'),
+  estimateHeight: (i) => 110 + i.todos.length * 44,
+  layoutOrder: 20,
+  Body: TodosBody,
+  create: () => ({ kind: 'todos', title: 'To-dos', todos: [] }),
+  toolbar: { label: 'Add to-do list', order: 30 },
+};
+
+const goal: KindDefinition<'goal'> = {
+  kind: 'goal',
+  name: 'Goal',
+  handleLabel: 'Goal',
+  icon: FlagIcon,
+  width: desk.itemWidth.goal,
+  summary: (i) => i.title,
+  toText: (i) => i.title,
+  estimateHeight: () => 150,
+  layoutOrder: 30,
+  Body: GoalBody,
+  create: () => ({ kind: 'goal', title: '', done: 0, total: 3 }),
+  toolbar: { label: 'Add goal', order: 40 },
+};
+
+const reminder: KindDefinition<'reminder'> = {
+  kind: 'reminder',
+  name: 'Reminder',
+  handleLabel: 'Reminder',
+  icon: AlarmIcon,
+  width: desk.itemWidth.reminder,
+  summary: (i) => i.text,
+  toText: (i) => i.text,
+  estimateHeight: () => 130,
+  layoutOrder: 40,
+  Body: ReminderBody,
+  create: (now) => {
+    const at = new Date(now);
+    at.setDate(at.getDate() + 1);
+    at.setHours(9, 0, 0, 0);
+    return { kind: 'reminder', text: '', at: at.toISOString() };
+  },
+  toolbar: { label: 'Add reminder', order: 50 },
+};
+
+const sheet: KindDefinition<'sheet'> = {
+  kind: 'sheet',
+  name: 'Spreadsheet',
+  handleLabel: 'Sheet',
+  icon: TableIcon,
+  width: desk.itemWidth.sheet,
+  summary: (i) => i.title,
+  toText: (i) => `${i.title}\n${sheetToText(i.cells)}`,
+  estimateHeight: (i) => 130 + i.cells.length * 36,
+  layoutOrder: 50,
+  Body: SheetBody,
+  menuActions: (i, update) => [
+    ...(i.cells.length > 1 ? [{ label: 'Remove last row', onSelect: () => update({ cells: i.cells.slice(0, -1) }) }] : []),
+    ...((i.cells[0]?.length ?? 0) > 1 ? [{ label: 'Remove last column', onSelect: () => update({ cells: i.cells.map((r) => r.slice(0, -1)) }) }] : []),
+  ],
+  create: () => ({ kind: 'sheet', title: 'Untitled sheet', cells: emptyGrid(5, 4) }),
+  toolbar: { label: 'Add spreadsheet', order: 60 },
+  fromPaste: {
+    priority: 10,
+    parse: (text) => {
+      const grid = parseTabular(text);
+      return grid ? { kind: 'sheet', title: 'Pasted table', cells: grid } : null;
+    },
+  },
+};
+
+const embed: KindDefinition<'embed'> = {
+  kind: 'embed',
+  name: 'Google Sheet',
+  handleLabel: 'Google Sheet',
+  icon: GoogleSheetIcon,
+  width: desk.itemWidth.embed,
+  summary: (i) => i.title,
+  toText: (i) => `${i.title}\n(Embedded Google Sheet. Its contents are not visible to the assistant.)`,
+  estimateHeight: () => desk.embedHeight + 110,
+  layoutOrder: 60,
+  Body: EmbedBody,
+  create: () => ({ kind: 'embed', title: 'Google Sheet', url: '' }),
+  toolbar: { label: 'Embed a Google Sheet', order: 70 },
+  fromPaste: { priority: 30, parse: (text) => (parseGoogleSheetsUrl(text) ? { kind: 'embed', title: 'Google Sheet', url: text.trim() } : null) },
+};
+
+const folder: KindDefinition<'folder'> = {
+  kind: 'folder',
+  name: 'Folder',
+  handleLabel: 'Folder',
+  icon: FilesIcon,
+  width: desk.itemWidth.folder,
+  summary: (i) => i.title,
+  toText: (i) => `${i.title}\n${treeToText(i.entries)}`,
+  estimateHeight: (i) => 200 + Math.min(8, i.entries.filter((e) => e.parentId === null).length) * 48,
+  layoutOrder: 70,
+  Body: FolderBody,
+  create: () => ({ kind: 'folder', title: 'New folder', entries: [] }),
+  toolbar: { label: 'Add folder', order: 80 },
+};
+
+const link: KindDefinition<'link'> = {
+  kind: 'link',
+  name: 'Link',
+  handleLabel: 'Link',
+  icon: LinkIcon,
+  width: desk.itemWidth.link,
+  summary: (i) => i.title || i.url.replace(/^https?:\/\//, ''),
+  toText: (i) => `${i.title}\n${i.url}`,
+  estimateHeight: () => 340,
+  layoutOrder: 80,
+  Body: LinkBody,
+  create: () => ({ kind: 'link', url: '', title: '' }),
+  toolbar: { label: 'Add website link', order: 90 },
+  fromPaste: { priority: 20, parse: (text) => (isLikelyUrl(text) ? { kind: 'link', url: normalizeUrl(text)!, title: '' } : null) },
+};
+
+const collection: KindDefinition<'collection'> = {
+  kind: 'collection',
+  name: 'Desk folder',
+  icon: DeskFolderIcon,
+  width: desk.itemWidth.collection,
+  summary: (i) => i.title,
+  toText: (i) => i.title,
+  estimateHeight: () => 170,
+  layoutOrder: 110,
+  Body: CollectionBody,
+  frame: (i) => ({ flat: true, card: false, width: i.open ? desk.collectionOpenWidth : desk.itemWidth.collection }),
+  create: () => ({ kind: 'collection', title: 'Desk folder', open: false }),
+  toolbar: { label: 'Add desk folder', order: 100 },
+};
+
+export const corePlugin: Plugin = {
+  id: 'core',
+  name: 'Core widgets',
+  version: '1.0.0',
+  description: 'Notes, stickies, images, to-dos, goals, reminders, sheets, Google Sheets, folders, links and desk folders.',
+  kinds: [note, sticky, image, todos, goal, reminder, sheet, embed, folder, link, collection],
+};

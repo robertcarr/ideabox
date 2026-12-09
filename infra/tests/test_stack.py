@@ -1,0 +1,224 @@
+"""Offline tests of the Pulumi program, using Pulumi's mock runtime (no AWS calls, no credentials).
+
+Each test builds the whole stack against mocks, then checks the resources it asked for.
+"""
+
+import os
+
+os.environ["IDEABOARD_INFRA_TEST"] = "1"
+
+import pulumi  # noqa: E402
+import pytest  # noqa: E402
+
+from ideaboard_infra.guard import WrongAccountError, assert_account  # noqa: E402
+from ideaboard_infra.settings import Settings  # noqa: E402
+from ideaboard_infra.stack import build  # noqa: E402
+
+DEV = "476474658599"
+
+
+class Recorder(pulumi.runtime.Mocks):
+    def __init__(self) -> None:
+        self.resources: list[pulumi.runtime.MockResourceArgs] = []
+
+    def new_resource(self, args: pulumi.runtime.MockResourceArgs):
+        self.resources.append(args)
+        outputs = dict(args.inputs)
+        rid = f"{args.name}-id"
+        outputs.setdefault("arn", f"arn:aws:mock:us-west-2:{DEV}:{args.name}")
+        if args.typ == "aws:apigatewayv2/api:Api":
+            outputs["apiEndpoint"] = "https://abc123.execute-api.us-west-2.amazonaws.com"
+            outputs["executionArn"] = f"arn:aws:execute-api:us-west-2:{DEV}:abc123"
+        if args.typ == "aws:amplify/app:App":
+            outputs["defaultDomain"] = "d1234.amplifyapp.com"
+        if args.typ == "aws:kms/key:Key":
+            outputs["keyId"] = "key-1"
+        return [rid, outputs]
+
+    def call(self, args: pulumi.runtime.MockCallArgs):
+        return {}
+
+
+def synth(**overrides) -> list[pulumi.runtime.MockResourceArgs]:
+    rec = Recorder()
+    pulumi.runtime.set_mocks(rec, preview=False)
+    settings = Settings(**{"stage": "dev", "account_id": DEV, "region": "us-west-2", **overrides})
+
+    @pulumi.runtime.test
+    def program():
+        build(settings)
+
+    program()
+    return rec.resources
+
+
+def of_type(resources, typ: str):
+    return [r for r in resources if r.typ == typ]
+
+
+def one(resources, typ: str):
+    found = of_type(resources, typ)
+    assert len(found) == 1, f"expected one {typ}, found {len(found)}"
+    return found[0].inputs
+
+
+# ---- Account guard -----------------------------------------------------------------
+
+
+def test_dev_stage_accepts_only_the_dev_account():
+    assert_account("dev", DEV)
+    with pytest.raises(WrongAccountError, match="must deploy to account 476474658599"):
+        assert_account("dev", "323594930047")
+
+
+def test_stages_without_an_account_are_refused():
+    with pytest.raises(WrongAccountError, match="No AWS account is assigned"):
+        assert_account("prod", DEV)
+
+
+def test_dev_stack_config_pins_the_provider_to_the_dev_account():
+    with open(os.path.join(os.path.dirname(__file__), "..", "Pulumi.dev.yaml")) as f:
+        text = f.read()
+    assert f'- "{DEV}"' in text
+    assert "aws:allowedAccountIds" in text
+
+
+# ---- Data ---------------------------------------------------------------------------
+
+
+def test_table_is_encrypted_with_our_key_and_recoverable():
+    table = one(synth(), "aws:dynamodb/table:Table")
+    assert table["billingMode"] == "PAY_PER_REQUEST"
+    assert table["serverSideEncryption"]["enabled"] is True
+    assert table["serverSideEncryption"]["kmsKeyArn"].startswith("arn:")
+    assert table["pointInTimeRecovery"]["enabled"] is True
+    assert table["ttl"] == {"attributeName": "ttl", "enabled": True}
+    assert sorted(i["name"] for i in table["globalSecondaryIndexes"]) == ["GSI1", "GSI2"]
+    assert table["deletionProtectionEnabled"] is False  # dev; prod turns it on
+
+
+def test_kms_key_rotates():
+    assert one(synth(), "aws:kms/key:Key")["enableKeyRotation"] is True
+
+
+# ---- Auth ---------------------------------------------------------------------------
+
+
+def test_web_client_is_a_public_pkce_client_with_app_callbacks():
+    client = one(synth(), "aws:cognito/userPoolClient:UserPoolClient")
+    assert client["generateSecret"] is False
+    assert client["allowedOauthFlows"] == ["code"]
+    assert set(client["allowedOauthScopes"]) == {"openid", "email", "profile"}
+    assert "http://localhost:5173/auth/callback" in client["callbackUrls"]
+    assert "https://dev.d1234.amplifyapp.com/auth/callback" in client["callbackUrls"]
+    assert client["preventUserExistenceErrors"] == "ENABLED"
+    assert client["supportedIdentityProviders"] == ["COGNITO"]
+
+
+def test_google_sign_in_is_added_only_when_configured():
+    assert of_type(synth(), "aws:cognito/identityProvider:IdentityProvider") == []
+    resources = synth(google_client_id="gid.apps.googleusercontent.com", google_client_secret="s3cret")
+    google = one(resources, "aws:cognito/identityProvider:IdentityProvider")
+    assert google["providerName"] == "Google"
+    assert google["attributeMapping"]["picture"] == "picture"
+    client = one(resources, "aws:cognito/userPoolClient:UserPoolClient")
+    assert client["supportedIdentityProviders"] == ["COGNITO", "Google"]
+
+
+def test_user_pool_signs_in_by_email_with_a_strong_password_policy():
+    pool = one(synth(), "aws:cognito/userPool:UserPool")
+    assert pool["usernameAttributes"] == ["email"]
+    assert pool["passwordPolicy"]["minimumLength"] >= 12
+    assert pool["mfaConfiguration"] == "OPTIONAL"
+
+
+def test_platform_admins_group_exists():
+    assert one(synth(), "aws:cognito/userGroup:UserGroup")["name"] == "platform-admins"
+
+
+# ---- API ----------------------------------------------------------------------------
+
+
+def test_only_health_is_public_and_me_needs_a_jwt():
+    routes = {r.inputs["routeKey"]: r.inputs for r in of_type(synth(), "aws:apigatewayv2/route:Route")}
+    assert routes["GET /health"]["authorizationType"] == "NONE"
+    assert routes["GET /me"]["authorizationType"] == "JWT"
+    assert routes["GET /me"].get("authorizerId")
+
+
+def test_jwt_authorizer_trusts_our_user_pool_and_client():
+    auth = one(synth(), "aws:apigatewayv2/authorizer:Authorizer")
+    assert auth["authorizerType"] == "JWT"
+    assert auth["jwtConfiguration"]["issuer"].startswith("https://cognito-idp.us-west-2.amazonaws.com/")
+    assert auth["jwtConfiguration"]["audiences"]
+
+
+def test_cors_allows_only_the_app_and_local_dev():
+    api = one(synth(), "aws:apigatewayv2/api:Api")
+    assert api["corsConfiguration"]["allowOrigins"] == ["http://localhost:5173", "https://dev.d1234.amplifyapp.com"]
+
+
+def test_lambda_runs_on_arm64_with_tracing_encrypted_env_and_json_logs():
+    fn = one(synth(), "aws:lambda/function:Function")
+    assert fn["architectures"] == ["arm64"]
+    assert fn["runtime"] == "python3.12"
+    assert fn["tracingConfig"] == {"mode": "Active"}
+    assert fn["kmsKeyArn"].startswith("arn:")
+    assert fn["loggingConfig"]["logFormat"] == "JSON"
+    assert fn["environment"]["variables"]["STAGE"] == "dev"
+    assert len(fn["layers"]) == 1
+
+
+def test_lambda_role_has_no_wildcard_resources():
+    import json
+
+    policy = json.loads(one(synth(), "aws:iam/rolePolicy:RolePolicy")["policy"])
+    for statement in policy["Statement"]:
+        resources = statement["Resource"] if isinstance(statement["Resource"], list) else [statement["Resource"]]
+        assert "*" not in resources
+
+
+def test_every_log_group_is_encrypted_with_retention():
+    groups = of_type(synth(), "aws:cloudwatch/logGroup:LogGroup")
+    assert len(groups) == 2
+    for g in groups:
+        assert g.inputs["kmsKeyId"].startswith("arn:")
+        assert g.inputs["retentionInDays"] == 30
+
+
+def test_api_stage_is_throttled_and_logged():
+    stage = one(synth(), "aws:apigatewayv2/stage:Stage")
+    assert stage["defaultRouteSettings"]["throttlingRateLimit"] > 0
+    assert "destinationArn" in stage["accessLogSettings"]
+
+
+# ---- Hosting ------------------------------------------------------------------------
+
+
+def test_spa_hosting_rewrites_routes_and_sends_security_headers():
+    app = one(synth(), "aws:amplify/app:App")
+    assert app["customRules"][0]["target"] == "/index.html"
+    headers = app["customHeaders"]
+    for expected in (
+        "Strict-Transport-Security",
+        "frame-ancestors 'none'",
+        "script-src 'self'",
+        "X-Content-Type-Options",
+    ):
+        assert expected in headers
+    branch = one(synth(), "aws:amplify/branch:Branch")
+    assert branch["enableAutoBuild"] is False
+
+
+# ---- Product name ---------------------------------------------------------------------
+
+
+def test_product_name_reaches_people_but_not_resource_names():
+    resources = synth(app_name="Sparkpad")
+    pool = one(resources, "aws:cognito/userPool:UserPool")
+    assert pool["verificationMessageTemplate"]["emailSubject"] == "Your Sparkpad verification code"
+    assert "Welcome to Sparkpad!" in pool["verificationMessageTemplate"]["emailMessage"]
+    assert one(resources, "aws:lambda/function:Function")["environment"]["variables"]["APP_NAME"] == "Sparkpad"
+    # Renaming must never recreate infrastructure: names keep the code name.
+    assert pool["name"] == "ideaboard-dev-users"
+    assert one(resources, "aws:dynamodb/table:Table")["name"] == "ideaboard-dev"

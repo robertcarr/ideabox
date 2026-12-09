@@ -1,0 +1,65 @@
+import { Box, CssBaseline, ThemeProvider } from '@mui/material';
+import { useState } from 'react';
+import { AuthGate, AuthProvider } from './components/auth/AuthProvider';
+import { HomeView } from './components/home/HomeView';
+import { IdeaView } from './components/IdeaView';
+import { HOME, TopBar } from './components/shell/TopBar';
+import { ErrorState, LoadingState } from './components/StateViews';
+import { useIdeas } from './hooks/useIdeas';
+import type { ID } from './lib/types';
+import { theme } from './theme/theme';
+import { brand } from './config/brand';
+
+export default function App() {
+  return (
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <AuthProvider>
+        <AuthGate>
+          <Workspace />
+        </AuthGate>
+      </AuthProvider>
+    </ThemeProvider>
+  );
+}
+
+function Workspace() {
+  const { status, ideas, error, reload, createIdea, updateIdea } = useIdeas();
+  const [selected, setSelected] = useState<ID | null>(null);
+
+  // Until someone picks a tab, open the first idea's desk.
+  const active = selected ?? ideas[0]?.id ?? HOME;
+  const idea = ideas.find((i) => i.id === active);
+
+  return (
+    <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
+        <TopBar
+          ideas={ideas}
+          // No tab is selected until ideas load: otherwise Home looks selected, a click on it
+          // changes nothing, and the first idea opens anyway once loading finishes.
+          active={status === 'ready' ? (idea ? idea.id : HOME) : false}
+          onSelect={setSelected}
+          onCreate={async (title) => {
+            const created = await createIdea(title);
+            setSelected(created.id);
+          }}
+        />
+        {status === 'loading' && (
+          <Box sx={{ p: 3 }}>
+            <LoadingState label={`Loading ${brand.name}`} rows={3} />
+          </Box>
+        )}
+        {status === 'error' && (
+          <Box sx={{ p: 3 }}>
+            <ErrorState message={error ?? 'Could not load your ideas.'} onRetry={reload} />
+          </Box>
+        )}
+        {status === 'ready' &&
+          (idea ? (
+            <IdeaView key={idea.id} idea={idea} onUpdate={updateIdea} />
+          ) : (
+            <HomeView onOpenIdea={setSelected} />
+          ))}
+    </Box>
+  );
+}
