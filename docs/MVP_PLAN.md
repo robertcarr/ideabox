@@ -293,12 +293,13 @@ ARCHITECTURE.md asks for best practice; for this system that means:
 - **Python:** `pytest` with `moto` for AWS, and contract tests on the API.
 - **Frontend:** the existing Vitest suite, plus **Playwright** end-to-end tests in a real browser for sign-in, desk drag-and-drop, sharing, AI suggestions and checkout (Stripe test mode).
 - **Accessibility:** axe in Playwright.
-- **Infrastructure:** `pulumi preview` on every pull request.
+- **Infrastructure:** `pulumi preview` before every deploy (`scripts/deploy.sh` previews by default).
 
-### CI/CD (GitHub Actions)
+### Checks and deploys (no hosted CI, decision D9)
 
-- Every pull request: lint, typecheck, tests and preview.
-- Merging to `main` deploys `staging`; a tagged release deploys `prod`.
+- **Checks run locally:** `scripts/check.sh` runs lint, typecheck, tests and builds for the frontend, backend and infrastructure, with no AWS credentials needed. Run it before every commit or merge to `main`.
+- **Deploys run from a developer machine** signed in to the account by SSO: `scripts/deploy.sh` (preview, then `up`) and `scripts/deploy_frontend.sh`. Each refuses any account but the stage's own.
+- **If automation is wanted later,** AWS CodeBuild or CodePipeline in the account can run the same scripts, which keeps it inside AWS.
 
 ### Operations
 
@@ -332,7 +333,7 @@ Each milestone ends with something running on `staging` that can be demoed. Size
 
 | # | Milestone | Delivers | Done when | Size |
 |---|---|---|---|---|
-| M0 | **Foundations** | Repo layout; Pulumi stacks; CI; Cognito with Google; Amplify hosting; HTTP API with JWT authorizer; `ideaboard_core` layer; logging and tracing | Someone can sign in with Google on staging and see an empty app | M |
+| M0 | **Foundations** | Repo layout; Pulumi stacks; local check script; Cognito with Google; Amplify hosting; HTTP API with JWT authorizer; `ideaboard_core` layer; logging and tracing | Someone can sign in with Google on staging and see an empty app | M |
 | M1 | **Ideas and desk on the server** | Single table; ideas and items API with versions, validated by plugin models; DynamoDB repository (behind the same `Repository` interface MCP uses); frontend `api.ts` swapped to HTTP; activity counts server-side; demo idea on sign-up; Home via API; Playwright tests for desk drag-and-drop | Every prototype widget except files persists on the server; e2e suite green | L |
 | M2 | **Files, images, links** | Presigned uploads; images and folder files in S3; thumbnails; malware scanning; storage quotas; snapshot Lambda | Paste, drop, folders and links work with no browser storage and no third-party snapshot service | M |
 | M3 | **Accounts, sharing, live updates** | Account members (read-only/edit, revoke); groups; idea sharing; invites by email; WebSocket live updates and presence; profile and avatar; reminder emails | Two people edit a shared desk and see each other's changes live; revoking access takes effect at once | L |
@@ -344,7 +345,7 @@ Each milestone ends with something running on `staging` that can be demoed. Size
 ### Progress
 
 **M0 (deployed to dev on 2026-12-09):** app https://dev.dfrrn4m9hdfjd.amplifyapp.com, API https://w5b4ovdj23.execute-api.us-west-2.amazonaws.com
-- [x] Repo layout: `backend/`, `infra/`, `scripts/`, `.github/workflows/ci.yml`
+- [x] Repo layout: `backend/`, `infra/`, `scripts/` (including `scripts/check.sh`; no GitHub Actions, D9)
 - [x] `ideaboard_core` layer (settings, verified-JWT identity, errors, HTTP router) and the `api` Lambda (`GET /health`, `GET /me`), 16 tests
 - [x] Pulumi program (Python) for KMS, DynamoDB, Cognito (Google optional), Lambda layer and function, HTTP API with JWT authorizer, and Amplify hosting; 17 offline tests using Pulumi's mock runtime
 - [x] Account guard: scripts, program and provider all refuse anything but `476474658599`
@@ -385,6 +386,7 @@ Ordering notes:
 | D6 | **The product name is a setting** (`VITE_APP_NAME`, `APP_NAME`, `ideaboard:appName`) | 2026-12-09 | The site may be renamed. Internal identifiers (AWS resources, packages, storage keys) keep the code name `ideaboard`, so a rename never recreates infrastructure. |
 | D7 | **Everything is a plugin**: widgets on the frontend; validation and AI/MCP tools on the backend. The built-in widgets are the `core` plugin. | 2026-12-09 | See [PLUGINS.md](PLUGINS.md). Moved forward from M1 at the user's request. Third-party plugins (separately installed) remain out of scope for the MVP; the contract is the seam they would use. |
 | D8 | **MCP in both directions** (Ideaboard as an MCP server; Ideaboard's AI using outside MCP servers as skills) is **designed for, but not an MVP priority** | 2026-12-09 | Updated the same day: MCP is not a priority yet but must be considered later. What exists stays: the plugin tools contract, the MCP server code and its tests. Nothing MCP-related is scheduled in M1–M6; see *After the MVP*. Design choices keep the door open: tools live in plugins, every tool acts with the caller's own permissions, and the AI only suggests. |
+| D9 | **No GitHub Actions** | 2026-12-09 | Checks run locally with `scripts/check.sh`, and deploys run from a developer machine. The repo is github.com/robertcarr/ideabox. |
 
 ## 15. Open questions
 

@@ -67,8 +67,11 @@ aws cognito-idp admin-add-user-to-group --user-pool-id <userPoolId> --username <
 
 ## Checks that run without AWS
 
+There is no hosted CI (decision D9). Run the checks locally before committing:
+
 ```bash
-(cd backend && uv run pytest && uv run ruff check .)
-(cd infra && uv run pytest && uv run ruff check .)   # Pulumi mock runtime: no credentials needed
-(cd frontend && npm test)
+scripts/check.sh              # frontend, backend and infrastructure: lint, types, tests, builds
+scripts/check.sh backend      # or just one part: frontend | backend | infra
 ```
+
+The infrastructure tests use Pulumi's mock runtime, so no AWS credentials are needed.
