@@ -1,4 +1,4 @@
-import { Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import type { UseDesk } from '../../hooks/useDesk';
 import { canGoInCollection, type DeskDropTarget } from '../../lib/deskDrop';
 import { itemLabel } from '../../lib/labels';
@@ -6,6 +6,7 @@ import type { CollectionItem, DeskItem } from '../../lib/types';
 import { findKind } from '../../plugins/registry';
 import type { ItemBodyProps, MenuAction, OnItemChange } from '../../plugins/types';
 import { AnalyzeItemButton } from '../assistant/AnalyzeItemButton';
+import { HoverPreview } from '../items/HoverPreview';
 import { DeskItemFrame } from './DeskItemFrame';
 
 type Actions = Pick<UseDesk, 'updateItem' | 'moveItem' | 'bringToFront' | 'removeItem' | 'keepItem' | 'discardItem' | 'moveIntoFolder' | 'moveIntoCollection'> & {
@@ -30,6 +31,8 @@ export function DeskItemView({ item, actions }: { item: DeskItem; actions: Actio
   const kindActions = def?.menuActions?.(item as never, (patch) => actions.updateItem(item.id, patch)) ?? [];
   const style = def?.frame?.(item as never) ?? {};
   const Body = def?.Body as React.ComponentType<ItemBodyProps<DeskItem['kind']>> | undefined;
+  const collapsible = Boolean(def) && def!.collapsible !== false;
+  const collapsed = collapsible && Boolean(item.collapsed);
 
   return (
     <DeskItemFrame
@@ -40,6 +43,10 @@ export function DeskItemView({ item, actions }: { item: DeskItem; actions: Actio
       card={style.card}
       flat={style.flat}
       width={style.width}
+      collapsed={collapsed}
+      onToggleCollapsed={collapsible ? () => actions.updateItem(item.id, { collapsed: collapsed ? undefined : true }) : undefined}
+      icon={def?.icon}
+      title={def?.name}
       // Suggestions are reviewed with Keep/Discard first; analysis comes after.
       handleExtras={item.pending || !def ? undefined : <AnalyzeItemButton item={item} label={label} />}
       extraActions={[...kindActions, ...collectionActions]}
@@ -53,7 +60,9 @@ export function DeskItemView({ item, actions }: { item: DeskItem; actions: Actio
         void (target.kind === 'folder' ? actions.moveIntoFolder(id, target) : actions.moveIntoCollection(id, target.collectionId))
       }
     >
-      {Body ? (
+      {collapsed ? (
+        <RolledUp item={item} title={def?.summary(item as never)?.trim() || def?.name || ''} />
+      ) : Body ? (
         <Body item={item as never} onChange={onChange} />
       ) : (
         <Typography variant="body2" color="text.secondary">
@@ -61,5 +70,36 @@ export function DeskItemView({ item, actions }: { item: DeskItem; actions: Actio
         </Typography>
       )}
     </DeskItemFrame>
+  );
+}
+
+/** What a rolled-up item still shows: its plugin's essentials, and a thumbnail if it has one. */
+function RolledUp({ item, title }: { item: DeskItem; title: string }) {
+  const def = findKind(item.kind)!;
+  const facts = (def.essentials?.(item as never, new Date()) ?? []).filter((f) => f !== title);
+  const thumb = def.thumbnail?.(item as never);
+  return (
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+      {thumb && (
+        <HoverPreview src={thumb}>
+          <Box component="img" src={thumb} alt="" sx={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 1, flexShrink: 0 }} />
+        </HoverPreview>
+      )}
+      <Stack sx={{ minWidth: 0 }}>
+        {title && (
+          <Typography
+            variant="body1"
+            sx={{ fontWeight: 600, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}
+          >
+            {title}
+          </Typography>
+        )}
+        {facts.map((f) => (
+          <Typography key={f} variant="body2" color="text.secondary" noWrap title={f}>
+            {f}
+          </Typography>
+        ))}
+      </Stack>
+    </Stack>
   );
 }

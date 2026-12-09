@@ -147,3 +147,12 @@ def test_onboarding_creates_one_valid_demo_idea_once(store):
     assert any(i.get("containerId") == box["id"] for i in items)
     welcome = next(i for i in items if i["kind"] == "sticky" and i["color"] == "green")
     assert "Welcome to Ideaboard!" in welcome["text"]
+
+
+def test_rolling_up_is_kept_and_cleared(store):
+    idea = store.create_idea("dana", "I")
+    item = store.create_item("dana", idea["id"], sticky())
+    rolled = store.update_item("dana", idea["id"], item["id"], {"collapsed": True}, item["version"])
+    assert rolled["collapsed"] is True
+    expanded = store.update_item("dana", idea["id"], item["id"], {"collapsed": None}, rolled["version"])
+    assert "collapsed" not in expanded

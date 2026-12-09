@@ -15,6 +15,7 @@
 import { findKind, layoutKinds } from '../plugins/registry';
 import { simulateNetwork } from './api';
 import type { DeskItem, ID, Idea, NewDeskItem } from './types';
+import { desk } from '../theme/tokens';
 
 export interface AssistantMove {
   id: ID;
@@ -82,6 +83,7 @@ const ORIGIN = { x: 100, y: 24 };
 
 /** Rough rendered height of an item, used only for laying out the tidy grid. */
 export function estimateHeight(item: DeskItem): number {
+  if (item.collapsed) return desk.collapsedHeight;
   return findKind(item.kind)?.estimateHeight(item as never) ?? 200;
 }
 

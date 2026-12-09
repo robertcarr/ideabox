@@ -29,6 +29,7 @@ To start over, run `Object.keys(localStorage).filter(k => k.startsWith('ideaboar
 
 - **Idea tabs**: one tab per idea, plus Home. Use **+** to create an idea, click the title to rename it, and use the ⋯ button beside the views to delete it.
 - **Tags**: add and remove tags on each idea.
+- **Roll up** any card with the ⇕ button on its handle: it shrinks to its name and essentials (e.g. "1 of 3 done · Next: Order panel · Thu") and stays that way after a reload. Hover or focus a picture or link snapshot to see it larger.
 - **Desk**:
   - add notes (rich text), sticky notes, to-do lists (with due dates), goals (with progress), reminders, spreadsheets, Google Sheet embeds, folders, website links and desk folders
   - paste anywhere outside a text field: an image becomes an image, cells copied from Excel or Sheets become a spreadsheet, a Google Sheets link becomes an embed, any other web address (starting with `http` or `www.`) becomes a website link, and other text becomes a sticky note

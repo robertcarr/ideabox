@@ -1,7 +1,9 @@
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
+import UnfoldLessIcon from '@mui/icons-material/UnfoldLess';
+import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
-import { Box, Button, IconButton, Menu, MenuItem, Stack, Typography } from '@mui/material';
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { Box, Button, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, type SvgIconProps } from '@mui/material';
+import { useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { canFileIntoFolder, canGoInCollection, deskDropTargetAt, type DeskDropTarget } from '../../lib/deskDrop';
 import type { DeskItem, ID } from '../../lib/types';
 import { widthOf } from '../../plugins/registry';
@@ -39,6 +41,15 @@ export interface DeskItemFrameProps {
   width?: number;
   /** No background, border or shadow: for icon-like items such as a closed desk folder. */
   flat?: boolean;
+  /**
+   * Rolling up: when `onToggleCollapsed` is given the item can be rolled up into a slim strip.
+   * While `collapsed`, the handle shows the kind's icon and name (`title` when the kind has no
+   * handle label), and `children` should be the item's essentials rather than its editor.
+   */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
+  icon?: ComponentType<SvgIconProps>;
+  title?: string;
   children: ReactNode;
 }
 
@@ -66,8 +77,14 @@ export function DeskItemFrame({
   onDropInto,
   width,
   flat = false,
+  collapsed = false,
+  onToggleCollapsed,
+  icon: Icon,
+  title,
   children,
 }: DeskItemFrameProps) {
+  const fullWidth = width ?? widthOf(item);
+  const shownWidth = collapsed ? Math.min(fullWidth, desk.collapsedMaxWidth) : fullWidth;
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -135,7 +152,7 @@ export function DeskItemFrame({
         position: 'absolute',
         left: x,
         top: y,
-        width: width ?? widthOf(item),
+        width: shownWidth,
         zIndex: drag ? 10_000 : item.z,
         transform: `rotate(${drag ? 0 : item.rotation}deg)`,
         bgcolor: item.pending ? 'desk.suggestion' : flat ? 'transparent' : background,
@@ -183,10 +200,32 @@ export function DeskItemFrame({
         >
           <DragIndicatorIcon fontSize="small" />
         </IconButton>
-        <Typography variant="label" sx={{ flex: 1 }}>
-          {kindLabel}
-        </Typography>
+        {collapsed ? (
+          <Stack direction="row" spacing={0.75} sx={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+            {Icon && <Icon fontSize="small" aria-hidden="true" />}
+            <Typography variant="label" noWrap>
+              {kindLabel ?? title}
+            </Typography>
+          </Stack>
+        ) : (
+          <Typography variant="label" sx={{ flex: 1 }}>
+            {kindLabel}
+          </Typography>
+        )}
         {handleExtras}
+        {onToggleCollapsed && (
+          <Tooltip title={collapsed ? 'Expand' : 'Roll up'}>
+            <IconButton
+              aria-label={`${collapsed ? 'Expand' : 'Roll up'} ${label}`}
+              aria-expanded={!collapsed}
+              onClick={onToggleCollapsed}
+              size="small"
+              sx={{ color: 'inherit' }}
+            >
+              {collapsed ? <UnfoldMoreIcon fontSize="small" /> : <UnfoldLessIcon fontSize="small" />}
+            </IconButton>
+          </Tooltip>
+        )}
         <IconButton
           aria-label={`More actions for ${label}`}
           aria-haspopup="menu"
@@ -211,7 +250,7 @@ export function DeskItemFrame({
         </Menu>
       </Stack>
 
-      <Box sx={{ px: 2, pb: 2 }}>{children}</Box>
+      <Box sx={{ px: 2, pb: collapsed ? 1.5 : 2 }}>{children}</Box>
     </Box>
   );
 }

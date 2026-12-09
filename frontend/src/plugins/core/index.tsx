@@ -26,6 +26,17 @@ import { htmlToText } from '../../lib/text';
 import { desk, stickyColors, type StickyColor } from '../../theme/tokens';
 import type { KindDefinition, Plugin } from '../types';
 
+const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const dateTimeFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** A YYYY-MM-DD date as a local day (not UTC midnight). */
+const localDay = (iso: string) => new Date(`${iso}T00:00:00`);
+const todayIso = (now: Date) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+const excerpt = (text: string, max = 90) => {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+};
+
 const note: KindDefinition<'note'> = {
   kind: 'note',
   name: 'Note',
@@ -34,6 +45,10 @@ const note: KindDefinition<'note'> = {
   width: desk.itemWidth.note,
   summary: (i) => i.title,
   toText: (i) => `${i.title}\n${htmlToText(i.html)}`,
+  essentials: (i) => {
+    const text = excerpt(htmlToText(i.html));
+    return text ? [text] : ['Empty note'];
+  },
   estimateHeight: (i) => 120 + Math.ceil(htmlToText(i.html).length / 45) * 24,
   layoutOrder: 10,
   Body: NoteBody,
@@ -65,6 +80,8 @@ const image: KindDefinition<'image'> = {
   width: desk.itemWidth.image,
   summary: (i) => i.caption || i.alt,
   toText: (i) => `${i.alt}\n${i.caption}`,
+  thumbnail: (i) => i.src,
+  essentials: (i) => [i.caption.trim(), i.alt.trim()].filter((t, n, all) => t && all.indexOf(t) === n).map((t) => excerpt(t, 60)),
   estimateHeight: (i) => Math.round((desk.itemWidth.image * i.naturalHeight) / Math.max(1, i.naturalWidth)) + 90,
   layoutOrder: 100,
   Body: ImageBody,
@@ -80,6 +97,16 @@ const todos: KindDefinition<'todos'> = {
   width: desk.itemWidth.todos,
   summary: (i) => i.title,
   toText: (i) => [i.title, ...i.todos.map((t) => t.text)].join('\n'),
+  essentials: (i, now) => {
+    const open = i.todos.filter((t) => !t.done && t.text.trim());
+    const facts = [`${i.todos.filter((t) => t.done).length} of ${i.todos.length} done`];
+    const today = todayIso(now);
+    const overdue = open.filter((t) => t.due && t.due < today).length;
+    if (overdue) facts.push(`${overdue} overdue`);
+    const next = [...open].sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))[0];
+    if (next) facts.push(`Next: ${excerpt(next.text, 40)}${next.due ? ` · ${dayFmt.format(localDay(next.due))}` : ''}`);
+    return facts;
+  },
   estimateHeight: (i) => 110 + i.todos.length * 44,
   layoutOrder: 20,
   Body: TodosBody,
@@ -95,6 +122,7 @@ const goal: KindDefinition<'goal'> = {
   width: desk.itemWidth.goal,
   summary: (i) => i.title,
   toText: (i) => i.title,
+  essentials: (i) => [`${i.done} of ${i.total} done (${i.total ? Math.round((i.done / i.total) * 100) : 0}%)`],
   estimateHeight: () => 150,
   layoutOrder: 30,
   Body: GoalBody,
@@ -110,6 +138,7 @@ const reminder: KindDefinition<'reminder'> = {
   width: desk.itemWidth.reminder,
   summary: (i) => i.text,
   toText: (i) => i.text,
+  essentials: (i, now) => [`${new Date(i.at) < now ? 'Overdue · ' : ''}${dateTimeFmt.format(new Date(i.at))}`],
   estimateHeight: () => 130,
   layoutOrder: 40,
   Body: ReminderBody,
@@ -130,6 +159,7 @@ const sheet: KindDefinition<'sheet'> = {
   width: desk.itemWidth.sheet,
   summary: (i) => i.title,
   toText: (i) => `${i.title}\n${sheetToText(i.cells)}`,
+  essentials: (i) => [`${plural(i.cells.length, 'row')} × ${plural(i.cells[0]?.length ?? 0, 'column')}`],
   estimateHeight: (i) => 130 + i.cells.length * 36,
   layoutOrder: 50,
   Body: SheetBody,
@@ -156,6 +186,7 @@ const embed: KindDefinition<'embed'> = {
   width: desk.itemWidth.embed,
   summary: (i) => i.title,
   toText: (i) => `${i.title}\n(Embedded Google Sheet. Its contents are not visible to the assistant.)`,
+  essentials: () => ['Embedded Google Sheet'],
   estimateHeight: () => desk.embedHeight + 110,
   layoutOrder: 60,
   Body: EmbedBody,
@@ -172,6 +203,11 @@ const folder: KindDefinition<'folder'> = {
   width: desk.itemWidth.folder,
   summary: (i) => i.title,
   toText: (i) => `${i.title}\n${treeToText(i.entries)}`,
+  essentials: (i) => {
+    const folders = i.entries.filter((e) => e.type === 'folder').length;
+    const files = i.entries.length - folders;
+    return i.entries.length ? [`${plural(folders, 'folder')}, ${plural(files, 'file')}`] : ['Empty'];
+  },
   estimateHeight: (i) => 200 + Math.min(8, i.entries.filter((e) => e.parentId === null).length) * 48,
   layoutOrder: 70,
   Body: FolderBody,
@@ -187,6 +223,13 @@ const link: KindDefinition<'link'> = {
   width: desk.itemWidth.link,
   summary: (i) => i.title || i.url.replace(/^https?:\/\//, ''),
   toText: (i) => `${i.title}\n${i.url}`,
+  essentials: (i) => {
+    try {
+      return i.title ? [new URL(i.url).hostname.replace(/^www\./, '')] : [];
+    } catch {
+      return [];
+    }
+  },
   estimateHeight: () => 340,
   layoutOrder: 80,
   Body: LinkBody,
@@ -202,6 +245,7 @@ const collection: KindDefinition<'collection'> = {
   width: desk.itemWidth.collection,
   summary: (i) => i.title,
   toText: (i) => i.title,
+  collapsible: false,
   estimateHeight: () => 170,
   layoutOrder: 110,
   Body: CollectionBody,

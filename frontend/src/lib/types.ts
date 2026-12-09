@@ -51,6 +51,8 @@ interface ItemBase {
   sourceId?: ID;
   /** Set while the item is tucked into a desk folder (a collection item); it is then hidden from the desk. */
   containerId?: ID;
+  /** Rolled up: shown as a slim strip with its essentials instead of its full editor. */
+  collapsed?: boolean;
 }
 
 export type NoteItem = ItemBase & { kind: 'note'; title: string; html: string };

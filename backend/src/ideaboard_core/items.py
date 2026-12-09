@@ -42,6 +42,7 @@ class Placement(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
     sourceId: str | None = Field(default=None, max_length=100)  # noqa: N815
     containerId: str | None = Field(default=None, max_length=100)  # noqa: N815
+    collapsed: bool | None = None  # rolled up on the desk
 
 
 def _split(data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

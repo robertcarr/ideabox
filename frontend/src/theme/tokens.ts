@@ -77,6 +77,9 @@ export const desk = {
     link: 300,
     collection: 140,
   },
+  /** Rolled-up items: at most this wide, and about this tall (for tidy layouts). */
+  collapsedMaxWidth: 300,
+  collapsedHeight: 96,
   /** Width of a desk folder while it is open and listing its contents. */
   collectionOpenWidth: 320,
   /** Indent per level in folder trees. */
