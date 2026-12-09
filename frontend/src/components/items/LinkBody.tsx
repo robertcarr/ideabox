@@ -6,6 +6,7 @@ import { useLinkSnapshot } from '../../hooks/useLinkSnapshot';
 import { domainOf, normalizeUrl } from '../../lib/links';
 import type { LinkItem } from '../../lib/types';
 import { visuallyHidden } from '../../theme/a11y';
+import { HoverPreview } from './HoverPreview';
 import type { OnItemChange } from './ItemBodies';
 
 function AddressForm({ initial, onSave, onCancel }: { initial: string; onSave: (url: string) => void; onCancel?: () => void }) {
@@ -47,8 +48,7 @@ function AddressForm({ initial, onSave, onCancel }: { initial: string; onSave: (
   );
 }
 
-function Snapshot({ url }: { url: string }) {
-  const snap = useLinkSnapshot(url);
+function Snapshot({ url, snap }: { url: string; snap: ReturnType<typeof useLinkSnapshot> }) {
   const domain = domainOf(url);
   return (
     <Box sx={{ position: 'relative', width: '100%', aspectRatio: '16 / 10', bgcolor: 'desk.imageTint', borderRadius: 1, overflow: 'hidden' }}>
@@ -78,6 +78,18 @@ function Snapshot({ url }: { url: string }) {
   );
 }
 
+/** The snapshot as a link to the page; hovering it (or focusing it) shows the snapshot larger. */
+function SnapshotLink({ url, label }: { url: string; label: string }) {
+  const snap = useLinkSnapshot(url);
+  return (
+    <HoverPreview src={snap.status === 'ready' ? (snap.src ?? undefined) : undefined}>
+      <Link href={url} target="_blank" rel="noopener noreferrer" aria-label={label} sx={{ display: 'block', borderRadius: 1, '&:hover img': { filter: 'brightness(0.95)' } }}>
+        <Snapshot url={url} snap={snap} />
+      </Link>
+    </HoverPreview>
+  );
+}
+
 /** A website: a small snapshot that opens the page in a new tab. */
 export function LinkBody({ item, onChange }: { item: LinkItem; onChange: OnItemChange }) {
   const [editing, setEditing] = useState(!item.url);
@@ -98,9 +110,7 @@ export function LinkBody({ item, onChange }: { item: LinkItem; onChange: OnItemC
   const domain = domainOf(item.url);
   return (
     <Stack spacing={1}>
-      <Link href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.title || domain} in a new tab`} sx={{ display: 'block', borderRadius: 1, '&:hover img': { filter: 'brightness(0.95)' } }}>
-        <Snapshot url={item.url} />
-      </Link>
+      <SnapshotLink url={item.url} label={`Open ${item.title || domain} in a new tab`} />
       <InputBase
         value={item.title}
         onChange={(e) => onChange({ title: e.target.value }, { debounce: true })}

@@ -50,6 +50,15 @@ export interface KindDefinition<K extends DeskItemKind = DeskItemKind> {
   summary: (item: ItemOf<K>) => string;
   /** What the AI reads for this item. */
   toText: (item: ItemOf<K>) => string;
+  /**
+   * A few short facts that identify the item while it is rolled up, e.g. "2 of 3 done" or
+   * "Due Fri 11 Dec". The summary is always shown too, so return only what it does not say.
+   */
+  essentials?: (item: ItemOf<K>, now: Date) => string[];
+  /** A small picture shown while rolled up (e.g. the image itself). */
+  thumbnail?: (item: ItemOf<K>) => string | undefined;
+  /** False for kinds that are already compact (a closed desk folder) and never roll up. */
+  collapsible?: boolean;
   /** Rough rendered height, for tidy layouts. */
   estimateHeight: (item: ItemOf<K>) => number;
   /** Column order in tidy layouts (lower is further left). */

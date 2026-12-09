@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { summarizeActivity, type ActivityRecord, type ActivitySummary } from '../lib/activity';
-import * as api from '../lib/api';
 import type { DeskItem, ID, Idea, LoadStatus, Todo } from '../lib/types';
+import { useDataApi } from './dataApi';
 
 export interface DashboardTodo {
   idea: Idea;
@@ -43,6 +43,7 @@ export interface UseDashboard {
 }
 
 export function useDashboard(): UseDashboard {
+  const api = useDataApi();
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [error, setError] = useState<string | null>(null);
   const [ideas, setIdeas] = useState<Idea[]>([]);
@@ -54,11 +55,12 @@ export function useDashboard(): UseDashboard {
   const reload = useCallback(() => {
     setStatus('loading');
     setError(null);
-    Promise.all([api.listIdeas(), api.listAllItems(), api.listActivity()])
-      .then(([i, it, act]) => {
-        setIdeas(i);
-        setItems(it);
-        setActivity(act);
+    api
+      .dashboard()
+      .then((d) => {
+        setIdeas(d.ideas);
+        setItems(d.items);
+        setActivity(d.activity);
         setLoadedAt(Date.now());
         setStatus('ready');
       })
@@ -66,7 +68,7 @@ export function useDashboard(): UseDashboard {
         setError(err.message);
         setStatus('error');
       });
-  }, []);
+  }, [api]);
 
   useEffect(reload, [reload]);
 
@@ -104,7 +106,7 @@ export function useDashboard(): UseDashboard {
       setItems((list) => list.map((i) => (i.id === item.id ? { ...item, todos } : i)));
       api.updateItem(item.ideaId, item.id, { todos }).catch((err: Error) => setError(err.message));
     },
-    [items],
+    [api, items],
   );
 
   const data = useMemo(() => ({ ideas, items, activity }), [ideas, items, activity]);

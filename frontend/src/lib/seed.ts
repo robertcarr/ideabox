@@ -17,8 +17,24 @@ export function seedData(now = new Date()): { ideas: Idea[]; items: DeskItem[] }
   const created = now.toISOString();
 
   const ideas: Idea[] = [
-    { id: 'idea-solar', title: 'Solar backpack', tags: ['hardware', 'prototype'], color: 'teal', createdAt: created },
-    { id: 'idea-tools', title: 'Tool library', tags: ['community'], color: 'amber', createdAt: created },
+    {
+      id: 'idea-solar',
+      title: 'Solar backpack',
+      tags: ['hardware', 'prototype'],
+      color: 'teal',
+      createdAt: created,
+      description: 'A day pack with a clip-off solar panel that charges your phone on the trail.',
+      priority: 'high',
+    },
+    {
+      id: 'idea-tools',
+      title: 'Tool library',
+      tags: ['community'],
+      color: 'amber',
+      createdAt: created,
+      description: 'Borrow a drill instead of buying one: a shared tool shed for the neighbourhood.',
+      priority: 'medium',
+    },
     { id: 'idea-podcast', title: 'Podcast pitch', tags: ['media'], color: 'blue', createdAt: created },
   ];
 

@@ -20,6 +20,13 @@ const prosCons: KindDefinition<'proscons'> = {
   icon: BalanceIcon,
   width: tokens.width,
   summary: (i) => i.title,
+  essentials: (i) => {
+    const n = (list: string[], word: string) => {
+      const c = list.filter((x) => x.trim()).length;
+      return `${c} ${word}${c === 1 ? '' : 's'}`;
+    };
+    return [`${n(i.pros, 'pro')} · ${n(i.cons, 'con')}`];
+  },
   toText: (i) => [i.title, `Pros: ${i.pros.filter(Boolean).join('; ') || 'none yet'}`, `Cons: ${i.cons.filter(Boolean).join('; ') || 'none yet'}`].join('\n'),
   estimateHeight: (i) => 120 + Math.max(i.pros.length, i.cons.length, 1) * 36,
   layoutOrder: 35,

@@ -77,6 +77,9 @@ export const desk = {
     link: 300,
     collection: 140,
   },
+  /** Rolled-up items: at most this wide, and about this tall (for tidy layouts). */
+  collapsedMaxWidth: 300,
+  collapsedHeight: 96,
   /** Width of a desk folder while it is open and listing its contents. */
   collectionOpenWidth: 320,
   /** Indent per level in folder trees. */
@@ -98,6 +101,18 @@ export const activityColors = {
   past: '#6F958B',
   current: colors.accent,
 } as const;
+
+/**
+ * Idea priority. Always shown with its word, never colour alone.
+ * Contrast on white: high 6.5:1, medium 6.6:1, low 7.0:1.
+ */
+export const priorityColors = {
+  high: colors.error,
+  medium: '#8A5300',
+  low: colors.inkMuted,
+} as const;
+
+export const MAX_IDEA_DESCRIPTION = 280;
 
 /** Marketing homepage layout. */
 export const landing = {

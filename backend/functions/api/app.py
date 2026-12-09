@@ -1,22 +1,114 @@
 """The `api` Lambda: Ideaboard's HTTP API (behind API Gateway with a Cognito JWT authorizer).
 
-M0 exposes only a health check and `/me`; ideas and desk items arrive in M1.
+Every route except /health acts for the signed-in person, whose identity comes from the
+verified token. The data rules (what is valid, who may see what) live in ideaboard_core.
 """
 
-from typing import Any
+from functools import lru_cache
+from http import HTTPStatus
+from typing import Any, Literal
 
 from aws_lambda_powertools import Logger, Tracer
+from aws_lambda_powertools.event_handler import Response, content_types
 from aws_lambda_powertools.logging import correlation_paths
 from aws_lambda_powertools.utilities.typing import LambdaContext
+from pydantic import BaseModel, Field, ValidationError
 
 from ideaboard_core import __version__
 from ideaboard_core.auth import principal_from_event
 from ideaboard_core.config import get_settings
-from ideaboard_core.http import create_router
+from ideaboard_core.desk_store import MAX_DESCRIPTION, DeskStore, VersionConflict
+from ideaboard_core.http import ApiError, create_router
+from ideaboard_core.items import ItemError
+from ideaboard_core.onboarding import ensure_onboarded
+from ideaboard_core.plugins import default_registry
+from ideaboard_core.repository import NotFound
 
 logger = Logger(service="api")
 tracer = Tracer(service="api")
 app = create_router(logger)
+
+MAX_MOVES = 200
+
+
+@lru_cache(maxsize=1)
+def get_store() -> DeskStore:
+    return DeskStore(get_settings().table_name, default_registry())
+
+
+# ---- Errors -------------------------------------------------------------------------------
+
+
+@app.exception_handler(NotFound)
+def _not_found(err: NotFound) -> Response:
+    return _json(HTTPStatus.NOT_FOUND, {"error": {"code": "not_found", "message": str(err)}})
+
+
+@app.exception_handler(ItemError)
+def _invalid_item(err: ItemError) -> Response:
+    status = HTTPStatus.REQUEST_ENTITY_TOO_LARGE if err.too_large else HTTPStatus.BAD_REQUEST
+    return _json(status, {"error": {"code": "too_large" if err.too_large else "invalid_item", "message": str(err)}})
+
+
+@app.exception_handler(VersionConflict)
+def _conflict(err: VersionConflict) -> Response:
+    return _json(
+        HTTPStatus.CONFLICT,
+        {
+            "error": {"code": "conflict", "message": "This was changed elsewhere. Showing the latest version."},
+            "current": err.current,
+        },
+    )
+
+
+def _json(status: HTTPStatus, body: dict[str, Any]) -> Response:
+    return Response(status_code=status.value, content_type=content_types.APPLICATION_JSON, body=body)
+
+
+def _user() -> str:
+    return principal_from_event(app.current_event.raw_event).user_id
+
+
+def _body(model: type[BaseModel]) -> Any:
+    try:
+        return model.model_validate(app.current_event.json_body or {})
+    except (ValidationError, ValueError) as err:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "invalid_request", "The request body is not valid.") from err
+
+
+# ---- Request bodies -------------------------------------------------------------------------
+
+Tag = Field(min_length=1, max_length=32)
+
+
+class NewIdea(BaseModel):
+    title: str = Field(default="", max_length=200)
+
+
+class IdeaPatch(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+    tags: list[str] | None = Field(default=None, max_length=20)
+    description: str | None = Field(default=None, max_length=MAX_DESCRIPTION)
+    # Sending null clears the priority.
+    priority: Literal["low", "medium", "high"] | None = None
+
+
+class ItemPatch(BaseModel):
+    patch: dict[str, Any]
+    version: int | None = Field(default=None, ge=1)
+
+
+class Move(BaseModel):
+    id: str = Field(max_length=100)
+    x: float
+    y: float
+
+
+class Moves(BaseModel):
+    moves: list[Move] = Field(max_length=MAX_MOVES)
+
+
+# ---- Routes ---------------------------------------------------------------------------------
 
 
 @app.get("/health")
@@ -39,6 +131,94 @@ def me() -> dict[str, Any]:
         "picture": who.picture,
         "isPlatformAdmin": who.is_platform_admin,
     }
+
+
+@app.get("/dashboard")
+@tracer.capture_method
+def dashboard() -> dict[str, Any]:
+    """Home in one call. The first call for a new person creates their demo idea."""
+    user = _user()
+    ensure_onboarded(get_store(), user, get_settings().app_name)
+    return get_store().dashboard(user)
+
+
+@app.get("/ideas")
+@tracer.capture_method
+def list_ideas() -> dict[str, Any]:
+    user = _user()
+    ensure_onboarded(get_store(), user, get_settings().app_name)
+    return {"ideas": get_store().list_idea_dicts(user)}
+
+
+@app.post("/ideas")
+@tracer.capture_method
+def create_idea() -> Response:
+    body = _body(NewIdea)
+    return _json(HTTPStatus.CREATED, {"idea": get_store().create_idea(_user(), body.title)})
+
+
+@app.patch("/ideas/<idea_id>")
+@tracer.capture_method
+def update_idea(idea_id: str) -> dict[str, Any]:
+    body = _body(IdeaPatch)
+    tags = None if body.tags is None else [t.strip().lower()[:32] for t in body.tags if t.strip()]
+    changes = body.model_dump(include=body.model_fields_set)
+    if tags is not None:
+        changes["tags"] = tags
+    return {"idea": get_store().update_idea(_user(), idea_id, changes)}
+
+
+@app.delete("/ideas/<idea_id>")
+@tracer.capture_method
+def delete_idea(idea_id: str) -> Response:
+    get_store().delete_idea(_user(), idea_id)
+    return Response(status_code=HTTPStatus.NO_CONTENT.value)
+
+
+@app.get("/ideas/<idea_id>/items")
+@tracer.capture_method
+def list_items(idea_id: str) -> dict[str, Any]:
+    return {"items": get_store().list_item_dicts(_user(), idea_id)}
+
+
+@app.post("/ideas/<idea_id>/items")
+@tracer.capture_method
+def create_item(idea_id: str) -> Response:
+    data = app.current_event.json_body
+    if not isinstance(data, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "invalid_request", "Send the item as a JSON object.")
+    return _json(HTTPStatus.CREATED, {"item": get_store().create_item(_user(), idea_id, data)})
+
+
+@app.put("/ideas/<idea_id>/items/<item_id>")
+@tracer.capture_method
+def restore_item(idea_id: str, item_id: str) -> dict[str, Any]:
+    """Puts back a deleted item with its original id (undo)."""
+    data = app.current_event.json_body
+    if not isinstance(data, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "invalid_request", "Send the item as a JSON object.")
+    return {"item": get_store().restore_item(_user(), idea_id, item_id, data)}
+
+
+@app.patch("/ideas/<idea_id>/items/<item_id>")
+@tracer.capture_method
+def update_item(idea_id: str, item_id: str) -> dict[str, Any]:
+    body = _body(ItemPatch)
+    return {"item": get_store().update_item(_user(), idea_id, item_id, body.patch, body.version)}
+
+
+@app.delete("/ideas/<idea_id>/items/<item_id>")
+@tracer.capture_method
+def delete_item(idea_id: str, item_id: str) -> Response:
+    get_store().delete_item(_user(), idea_id, item_id)
+    return Response(status_code=HTTPStatus.NO_CONTENT.value)
+
+
+@app.post("/ideas/<idea_id>/moves")
+@tracer.capture_method
+def move_items(idea_id: str) -> dict[str, Any]:
+    body = _body(Moves)
+    return {"items": get_store().move_items(_user(), idea_id, [m.model_dump() for m in body.moves])}
 
 
 @logger.inject_lambda_context(correlation_id_path=correlation_paths.API_GATEWAY_HTTP)

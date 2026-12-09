@@ -17,6 +17,17 @@ LOG_RETENTION_DAYS = 30
 ROUTES: list[tuple[str, bool]] = [
     ("GET /health", False),
     ("GET /me", True),
+    ("GET /dashboard", True),
+    ("GET /ideas", True),
+    ("POST /ideas", True),
+    ("PATCH /ideas/{ideaId}", True),
+    ("DELETE /ideas/{ideaId}", True),
+    ("GET /ideas/{ideaId}/items", True),
+    ("POST /ideas/{ideaId}/items", True),
+    ("PUT /ideas/{ideaId}/items/{itemId}", True),
+    ("PATCH /ideas/{ideaId}/items/{itemId}", True),
+    ("DELETE /ideas/{ideaId}/items/{itemId}", True),
+    ("POST /ideas/{ideaId}/moves", True),
 ]
 
 

@@ -3,8 +3,11 @@ import { Box, Button, Chip, InputBase, Stack, Tab, Tabs, TextField } from '@mui/
 import { useMemo, useState, type FormEvent } from 'react';
 import { useDesk } from '../hooks/useDesk';
 import { WorkspaceContext, type Workspace } from '../hooks/workspace';
-import type { ID, Idea } from '../lib/types';
+import type { ID, Idea, IdeaPatch } from '../lib/types';
+import { MAX_IDEA_DESCRIPTION } from '../theme/tokens';
+import { PriorityPicker } from './PriorityPicker';
 import { DeskView } from './desk/DeskView';
+import { IdeaMenu } from './IdeaMenu';
 import { NotesView } from './NotesView';
 import { TimelineView } from './TimelineView';
 
@@ -12,7 +15,8 @@ type View = 'desk' | 'notes' | 'timeline';
 
 interface Props {
   idea: Idea;
-  onUpdate: (id: ID, patch: Partial<Pick<Idea, 'title' | 'tags'>>) => void;
+  onUpdate: (id: ID, patch: IdeaPatch) => void;
+  onDelete: (id: ID) => Promise<void>;
 }
 
 function normalizeTag(raw: string) {
@@ -73,7 +77,7 @@ function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags: string
 }
 
 /** One idea's tab: header, tags, and the Desk, Notes or Timeline view. */
-export function IdeaView({ idea, onUpdate }: Props) {
+export function IdeaView({ idea, onUpdate, onDelete }: Props) {
   const desk = useDesk(idea.id);
   const [view, setView] = useState<View>('desk');
   const { items, addItem } = desk;
@@ -84,15 +88,33 @@ export function IdeaView({ idea, onUpdate }: Props) {
   return (
     <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', px: 3, py: 1.5 }}>
-        <InputBase
-          value={idea.title}
-          onChange={(e) => onUpdate(idea.id, { title: e.target.value })}
-          slotProps={{ input: { 'aria-label': 'Idea title' } }}
-          sx={{ typography: 'h1', minWidth: 200, maxWidth: 480, '& input': { p: 0.5 }, '&.Mui-focused': { outline: 2, outlineColor: 'primary.main', borderRadius: 1 } }}
-        />
-        <Box sx={{ flex: '999 1 280px', minWidth: 0 }}>
+        <Stack sx={{ minWidth: 200, maxWidth: 560, flex: '1 1 320px' }}>
+          <InputBase
+            value={idea.title}
+            onChange={(e) => onUpdate(idea.id, { title: e.target.value })}
+            slotProps={{ input: { 'aria-label': 'Idea title' } }}
+            sx={{ typography: 'h1', '& input': { p: 0.5 }, '&.Mui-focused': { outline: 2, outlineColor: 'primary.main', borderRadius: 1 } }}
+          />
+          <InputBase
+            value={idea.description ?? ''}
+            onChange={(e) => onUpdate(idea.id, { description: e.target.value })}
+            placeholder="Add a short description"
+            multiline
+            maxRows={3}
+            slotProps={{ input: { 'aria-label': 'Idea description', maxLength: MAX_IDEA_DESCRIPTION } }}
+            sx={{
+              typography: 'body2',
+              color: 'text.secondary',
+              px: 0.5,
+              '& textarea::placeholder': { color: 'text.secondary', opacity: 1, fontStyle: 'italic' },
+              '&.Mui-focused': { outline: 2, outlineColor: 'primary.main', borderRadius: 1 },
+            }}
+          />
+        </Stack>
+        <Stack spacing={1} sx={{ flex: '999 1 280px', minWidth: 0 }}>
+          <PriorityPicker value={idea.priority} onChange={(priority) => onUpdate(idea.id, { priority })} />
           <TagEditor tags={idea.tags} onChange={(tags) => onUpdate(idea.id, { tags })} />
-        </Box>
+        </Stack>
         <Tabs
           value={view}
           onChange={(_, v: View) => setView(v)}
@@ -112,6 +134,7 @@ export function IdeaView({ idea, onUpdate }: Props) {
             />
           ))}
         </Tabs>
+        <IdeaMenu idea={idea} onDelete={() => onDelete(idea.id)} />
       </Stack>
 
       <WorkspaceContext.Provider value={workspace}>

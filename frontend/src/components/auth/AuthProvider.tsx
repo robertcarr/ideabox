@@ -5,6 +5,9 @@ import { AuthContext, useAuth, type AuthState, type AuthStatus } from '../../hoo
 import { cognitoLogoutUrl, createUserManager, toSignedInUser, type SignedInUser } from '../../lib/auth';
 import { CALLBACK_PATH, readAuthConfig, type AuthConfig } from '../../lib/authConfig';
 import { createApiClient } from '../../lib/http';
+import { localDataApi } from '../../lib/dataApi';
+import { createRemoteApi } from '../../lib/remoteApi';
+import { DataApiContext } from '../../hooks/dataApi';
 import { LandingPage } from '../landing/LandingPage';
 import { ErrorState } from '../StateViews';
 import { brand } from '../../config/brand';
@@ -87,8 +90,15 @@ export function AuthProvider({ children, config: configProp, manager: managerPro
     [config, manager],
   );
 
+  // Signed in: ideas live on the server. Sign-in not configured (local development): in this browser.
+  const data = useMemo(() => (api ? createRemoteApi(api) : localDataApi), [api]);
+
   const value: AuthState = { status, user, error, googleEnabled: config?.googleEnabled ?? false, api, signIn, signOut };
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      <DataApiContext.Provider value={data}>{children}</DataApiContext.Provider>
+    </AuthContext.Provider>
+  );
 }
 
 /** The homepage is always available here, so it can be previewed without signing out. */

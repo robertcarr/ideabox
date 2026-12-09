@@ -9,3 +9,36 @@ def fresh_settings():
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def ddb_table(monkeypatch):
+    """A moto DynamoDB table with the same keys and indexes as infra/ideaboard_infra/data.py."""
+    import boto3
+    from moto import mock_aws
+
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-west-2")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    monkeypatch.delenv("AWS_PROFILE", raising=False)
+    with mock_aws():
+        ddb = boto3.resource("dynamodb", region_name="us-west-2")
+        attrs = ["PK", "SK", "GSI1PK", "GSI1SK", "GSI2PK", "GSI2SK"]
+        ddb.create_table(
+            TableName="ideaboard-test",
+            BillingMode="PAY_PER_REQUEST",
+            KeySchema=[{"AttributeName": "PK", "KeyType": "HASH"}, {"AttributeName": "SK", "KeyType": "RANGE"}],
+            AttributeDefinitions=[{"AttributeName": a, "AttributeType": "S"} for a in attrs],
+            GlobalSecondaryIndexes=[
+                {
+                    "IndexName": f"GSI{n}",
+                    "KeySchema": [
+                        {"AttributeName": f"GSI{n}PK", "KeyType": "HASH"},
+                        {"AttributeName": f"GSI{n}SK", "KeyType": "RANGE"},
+                    ],
+                    "Projection": {"ProjectionType": "ALL"},
+                }
+                for n in (1, 2)
+            ],
+        )
+        yield ddb

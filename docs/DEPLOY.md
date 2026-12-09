@@ -75,3 +75,12 @@ scripts/check.sh backend      # or just one part: frontend | backend | infra
 ```
 
 The infrastructure tests use Pulumi's mock runtime, so no AWS credentials are needed.
+
+## Sign-in page style
+
+The sign-in pages are Cognito **managed login** (domain `managed_login_version = 2`; needs the Essentials feature plan, which the pool has).
+Their style is code: `infra/ideaboard_infra/login_branding/`.
+
+- Colours follow `frontend/src/theme/tokens.ts` (keep the two in step). The logo shows the product name (`ideaboard:appName`); the favicon is `frontend/public/favicon.svg`.
+- `cognito_default_settings.json` is Cognito's own full default style, read back with `aws cognito-idp describe-managed-login-branding-by-client --return-merged-resources`. Changes are overrides on it, and an override for a key it lacks fails the build, because Cognito silently ignores unknown keys.
+- Cognito rules: logos at most 4:1 wide, at most 2 MB per request. Changing the style replaces it (delete first), so the pages show Cognito's default look for a second or two during a deploy.

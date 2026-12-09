@@ -21,6 +21,14 @@ describe('Home assistant', () => {
     expect(text).toMatch(/Very active/);
     expect(text).toMatch(/Due this week: Order 20 W flexible panel/);
     expect(text).toMatch(/Open questions:/);
+    expect(a.points[0]).toBe('In short: A day pack with a clip-off solar panel that charges your phone on the trail.');
+    expect(text).toMatch(/Marked high priority\./);
+  });
+
+  it('flags a high-priority idea that has gone quiet', async () => {
+    const quiet = { ...ctx, ideas: ideas.map((i) => (i.id === 'idea-podcast' ? { ...i, priority: 'high' as const } : i)) };
+    const a = await askAboutIdeas(quiet, 'Analyze Podcast pitch');
+    expect(a.points.at(-1)).toMatch(/marked high priority but has gone quiet/);
   });
 
   it('lists the quiet and dormant ideas as needing attention, worst first', async () => {

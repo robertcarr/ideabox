@@ -1,5 +1,5 @@
 import { createTheme } from '@mui/material/styles';
-import { activityColors, colors, fonts, ideaColors, radii, stickyColors } from './tokens';
+import { activityColors, colors, fonts, ideaColors, priorityColors, radii, stickyColors } from './tokens';
 
 declare module '@mui/material/styles' {
   interface Palette {
@@ -8,6 +8,7 @@ declare module '@mui/material/styles' {
     sticky: typeof stickyColors;
     idea: typeof ideaColors;
     activity: typeof activityColors;
+    priority: typeof priorityColors;
   }
   interface PaletteOptions {
     desk?: Palette['desk'];
@@ -15,6 +16,7 @@ declare module '@mui/material/styles' {
     sticky?: typeof stickyColors;
     idea?: typeof ideaColors;
     activity?: typeof activityColors;
+    priority?: typeof priorityColors;
   }
   interface TypographyVariants {
     display: React.CSSProperties;
@@ -65,6 +67,7 @@ export const theme = createTheme({
     sticky: stickyColors,
     idea: ideaColors,
     activity: activityColors,
+    priority: priorityColors,
   },
   shape: { borderRadius: radii.md },
   typography: {

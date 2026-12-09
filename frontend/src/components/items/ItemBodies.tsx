@@ -5,6 +5,7 @@ import { Box, Button, Checkbox, IconButton, InputBase, LinearProgress, Stack, Ty
 import { useId, useRef } from 'react';
 import { newId } from '../../lib/api';
 import type { DeskItemPatch, GoalItem, ImageItem, NoteItem, ReminderItem, StickyItem, TodosItem } from '../../lib/types';
+import { HoverPreview } from './HoverPreview';
 import { RichTextEditor } from './RichTextEditor';
 
 export type OnItemChange = (patch: DeskItemPatch, options?: { debounce?: boolean }) => void;
@@ -49,16 +50,21 @@ export function ImageBody({ item, onChange }: { item: ImageItem; onChange: OnIte
   const altId = useId();
   return (
     <Stack spacing={1}>
-      <Box
-        sx={{
-          width: '100%',
-          aspectRatio: `${item.naturalWidth} / ${item.naturalHeight}`,
-          bgcolor: 'desk.imageTint',
-          overflow: 'hidden',
-        }}
-      >
-        <Box component="img" src={item.src} alt={item.alt} draggable={false} sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-      </Box>
+      <HoverPreview src={item.src}>
+        <Box
+          // Focusable so keyboard users can open the larger view too.
+          tabIndex={0}
+          sx={{
+            width: '100%',
+            aspectRatio: `${item.naturalWidth} / ${item.naturalHeight}`,
+            bgcolor: 'desk.imageTint',
+            overflow: 'hidden',
+            '&:focus-visible': { outline: 2, outlineColor: 'primary.main', outlineOffset: 2 },
+          }}
+        >
+          <Box component="img" src={item.src} alt={item.alt} draggable={false} sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        </Box>
+      </HoverPreview>
       <InputBase
         value={item.caption}
         onChange={(e) => onChange({ caption: e.target.value }, { debounce: true })}

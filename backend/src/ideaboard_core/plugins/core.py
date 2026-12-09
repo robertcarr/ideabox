@@ -116,7 +116,20 @@ KIND_TEXT: list[tuple[type[ItemModel], tuple[str, ...]]] = [
 ]
 
 # Fields every stored item has (position, authorship, review state); plugins only describe content.
-BASE_FIELDS = {"id", "ideaId", "x", "y", "z", "rotation", "createdBy", "pending", "reason", "sourceId", "containerId"}
+BASE_FIELDS = {
+    "id",
+    "ideaId",
+    "x",
+    "y",
+    "z",
+    "rotation",
+    "createdBy",
+    "pending",
+    "reason",
+    "sourceId",
+    "containerId",
+    "collapsed",
+}
 
 _TAGS = re.compile(r"<[^>]+>")
 

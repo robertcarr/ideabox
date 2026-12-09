@@ -8,7 +8,16 @@ export interface Idea {
   tags: string[];
   color: IdeaColor;
   createdAt: string;
+  /** A sentence or two about the idea, shown under its title. */
+  description?: string;
+  /** How much this idea matters right now; unset until someone chooses. */
+  priority?: Priority;
 }
+
+export type Priority = 'low' | 'medium' | 'high';
+
+/** What a person can change about an idea. `priority: undefined` clears it. */
+export type IdeaPatch = Partial<Pick<Idea, 'title' | 'tags' | 'description' | 'priority'>>;
 
 export interface Todo {
   id: ID;
@@ -42,6 +51,8 @@ interface ItemBase {
   sourceId?: ID;
   /** Set while the item is tucked into a desk folder (a collection item); it is then hidden from the desk. */
   containerId?: ID;
+  /** Rolled up: shown as a slim strip with its essentials instead of its full editor. */
+  collapsed?: boolean;
 }
 
 export type NoteItem = ItemBase & { kind: 'note'; title: string; html: string };
