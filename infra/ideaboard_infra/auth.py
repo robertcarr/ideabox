@@ -1,11 +1,13 @@
 """Cognito: email + password sign-in, and Google when its client id and secret are configured."""
 
+import json
 from dataclasses import dataclass
 
 import pulumi
 import pulumi_aws as aws
 from pulumi_aws import cognito
 
+from . import login_branding
 from .settings import LOCAL_DEV_ORIGIN, Settings
 
 PLATFORM_ADMIN_GROUP = "platform-admins"
@@ -119,6 +121,17 @@ def create_auth(s: Settings, web_url: pulumi.Input[str]) -> Auth:
         f"{s.prefix}-auth-domain",
         domain=f"{s.prefix}-{s.account_id[-6:]}",
         user_pool_id=pool.id,
+        # 2 = managed login, the sign-in pages that can be branded (see login_branding.py).
+        managed_login_version=2,
+    )
+    aws.cognito.ManagedLoginBranding(
+        f"{s.prefix}-login-branding",
+        user_pool_id=pool.id,
+        client_id=client.id,
+        settings=json.dumps(login_branding.settings()),
+        assets=login_branding.assets(s.app_name),
+        # A client has one style: replace it by deleting the old one first.
+        opts=pulumi.ResourceOptions(delete_before_replace=True),
     )
     hosted = pulumi.Output.concat(domain.domain, ".auth.", s.region, ".amazoncognito.com")
     issuer = pulumi.Output.concat("https://cognito-idp.", s.region, ".amazonaws.com/", pool.id)
