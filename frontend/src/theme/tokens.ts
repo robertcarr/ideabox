@@ -64,6 +64,12 @@ export const desk = {
   dotSpacing: 24,
   keyboardStep: 8,
   keyboardBigStep: 40,
+  /**
+   * Stacking on the desk. Items use their own z (it grows as items are brought to the front);
+   * a dragged item goes above them, and the desk's toolbar, assistant bar and notices above that.
+   * Menus, dialogs and tooltips go above all of these (theme.zIndex).
+   */
+  layers: { dragging: 10_000, overlay: 20_000 },
   itemWidth: {
     note: 360,
     sticky: 200,
@@ -101,6 +107,25 @@ export const activityColors = {
   past: '#6F958B',
   current: colors.accent,
 } as const;
+
+/**
+ * Colors people give desk items to group and highlight them: a strong outline and a tinted top bar.
+ * Validated with the dataviz palette checks (all pairs, on the desk surface): every outline is at
+ * least 3:1 against the desk and white; colorblind separation is 7.5 (deutan, green and red), so
+ * each color is always paired with its name (menu, accessible label). Ink on every bar tint: 11:1+,
+ * muted ink 5:1+.
+ */
+export const itemAccents = {
+  red: { name: 'Red', line: '#B32517', bar: '#F0D3D1' },
+  gold: { name: 'Gold', line: '#A1790C', bar: '#ECE4CE' },
+  green: { name: 'Green', line: '#236E44', bar: '#D3E2DA' },
+  blue: { name: 'Blue', line: '#3E8CC9', bar: '#D8E8F4' },
+  purple: { name: 'Purple', line: '#715391', bar: '#E3DDE9' },
+  pink: { name: 'Pink', line: '#D45C91', bar: '#F6DEE9' },
+} as const;
+
+export type ItemAccent = keyof typeof itemAccents;
+export const ITEM_ACCENTS = Object.keys(itemAccents) as ItemAccent[];
 
 /**
  * Idea priority. Always shown with its word, never colour alone.

@@ -156,3 +156,15 @@ def test_rolling_up_is_kept_and_cleared(store):
     assert rolled["collapsed"] is True
     expanded = store.update_item("dana", idea["id"], item["id"], {"collapsed": None}, rolled["version"])
     assert "collapsed" not in expanded
+
+
+def test_item_color_is_kept_validated_and_cleared(store):
+    from ideaboard_core.items import ItemError
+
+    idea = store.create_idea("dana", "I")
+    item = store.create_item("dana", idea["id"], sticky(accent="blue"))
+    assert item["accent"] == "blue"
+    with pytest.raises(ItemError):
+        store.update_item("dana", idea["id"], item["id"], {"accent": "chartreuse"}, item["version"])
+    cleared = store.update_item("dana", idea["id"], item["id"], {"accent": None}, item["version"])
+    assert "accent" not in cleared

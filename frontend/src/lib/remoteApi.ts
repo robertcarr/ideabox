@@ -92,6 +92,9 @@ export function createRemoteApi(request: ApiClient): DataApi {
       if (q.status === 'error' || !q.answer) throw new Error(q.error ?? 'The assistant could not answer just now. Please try again.');
       return q.answer;
     },
+    sendFeedback: async (input) => {
+      await request('/feedback', json('POST', input));
+    },
     dashboard: async (): Promise<Dashboard> => {
       const d = await request<Omit<Dashboard, 'items'> & { items: WireItem[] }>('/dashboard');
       return { ...d, items: d.items.map(fromWire) };

@@ -25,6 +25,7 @@ VITE_USER_POOL_ID=$(out userPoolId)
 VITE_USER_POOL_CLIENT_ID=$(out userPoolClientId)
 VITE_REGION=$(out region)
 VITE_GOOGLE_SIGN_IN=$(out googleSignIn)
+VITE_APP_VERSION=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)
 ENV
 
 (cd "$ROOT/frontend" && npm ci --silent && npm run build)

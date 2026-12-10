@@ -1,5 +1,5 @@
 import { createTheme } from '@mui/material/styles';
-import { activityColors, colors, fonts, ideaColors, priorityColors, radii, stickyColors } from './tokens';
+import { activityColors, colors, desk, fonts, ideaColors, itemAccents, priorityColors, radii, stickyColors } from './tokens';
 
 declare module '@mui/material/styles' {
   interface Palette {
@@ -9,6 +9,7 @@ declare module '@mui/material/styles' {
     idea: typeof ideaColors;
     activity: typeof activityColors;
     priority: typeof priorityColors;
+    accent: typeof itemAccents;
   }
   interface PaletteOptions {
     desk?: Palette['desk'];
@@ -17,6 +18,7 @@ declare module '@mui/material/styles' {
     idea?: typeof ideaColors;
     activity?: typeof activityColors;
     priority?: typeof priorityColors;
+    accent?: typeof itemAccents;
   }
   interface TypographyVariants {
     display: React.CSSProperties;
@@ -44,6 +46,12 @@ const focusRing = {
 };
 
 export const theme = createTheme({
+  // Popups (menus, dialogs, popovers, snackbars, tooltips) must open above the desk's own layers.
+  zIndex: {
+    modal: desk.layers.overlay + 1_300,
+    snackbar: desk.layers.overlay + 1_400,
+    tooltip: desk.layers.overlay + 1_500,
+  },
   palette: {
     mode: 'light',
     primary: { main: colors.accent, dark: colors.accentDark, light: colors.accentTint, contrastText: '#FFFFFF' },
@@ -68,6 +76,7 @@ export const theme = createTheme({
     idea: ideaColors,
     activity: activityColors,
     priority: priorityColors,
+    accent: itemAccents,
   },
   shape: { borderRadius: radii.md },
   typography: {

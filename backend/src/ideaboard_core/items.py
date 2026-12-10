@@ -43,6 +43,8 @@ class Placement(BaseModel):
     sourceId: str | None = Field(default=None, max_length=100)  # noqa: N815
     containerId: str | None = Field(default=None, max_length=100)  # noqa: N815
     collapsed: bool | None = None  # rolled up on the desk
+    # A color the person chose to group or highlight the item (frontend/src/theme/tokens.ts, itemAccents).
+    accent: Literal["red", "gold", "green", "blue", "purple", "pink"] | None = None
 
 
 def _split(data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

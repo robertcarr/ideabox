@@ -2,6 +2,7 @@ import ImageIcon from '@mui/icons-material/ImageOutlined';
 import { IconButton, Paper, Tooltip } from '@mui/material';
 import { useRef } from 'react';
 import type { DeskItemKind } from '../../lib/types';
+import { desk } from '../../theme/tokens';
 import { toolbarKinds } from '../../plugins/registry';
 
 interface Props {
@@ -17,7 +18,7 @@ export function DeskToolbar({ onAdd, onImageFile }: Props) {
       aria-label="Add to desk"
       aria-orientation="vertical"
       variant="outlined"
-      sx={{ position: 'absolute', left: 16, top: 16, zIndex: 20_000, p: 0.5, display: 'flex', flexDirection: 'column', gap: 0.5 }}
+      sx={{ position: 'absolute', left: 16, top: 16, zIndex: desk.layers.overlay, p: 0.5, display: 'flex', flexDirection: 'column', gap: 0.5 }}
     >
       {/* One button per kind that plugins put on the toolbar. */}
       {toolbarKinds().map(({ kind, toolbar, icon: Icon }) => (

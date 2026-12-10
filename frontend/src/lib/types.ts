@@ -1,4 +1,4 @@
-import type { IdeaColor, StickyColor } from '../theme/tokens';
+import type { IdeaColor, ItemAccent, StickyColor } from '../theme/tokens';
 
 export type ID = string;
 
@@ -53,6 +53,8 @@ interface ItemBase {
   containerId?: ID;
   /** Rolled up: shown as a slim strip with its essentials instead of its full editor. */
   collapsed?: boolean;
+  /** A color the person chose to group or highlight the item (outline and top bar). */
+  accent?: ItemAccent;
 }
 
 export type NoteItem = ItemBase & { kind: 'note'; title: string; html: string };

@@ -44,6 +44,7 @@ export function DeskItemView({ item, actions }: { item: DeskItem; actions: Actio
       flat={style.flat}
       width={style.width}
       collapsed={collapsed}
+      onPickAccent={def ? (accent) => actions.updateItem(item.id, { accent }) : undefined}
       onToggleCollapsed={collapsible ? () => actions.updateItem(item.id, { collapsed: collapsed ? undefined : true }) : undefined}
       icon={def?.icon}
       title={def?.name}

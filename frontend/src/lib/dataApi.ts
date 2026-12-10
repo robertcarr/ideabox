@@ -6,6 +6,7 @@
  */
 import type { ActivityRecord } from './activity';
 import * as local from './api';
+import type { FeedbackInput } from './api';
 import type { DeskItem, DeskItemPatch, ID, Idea, IdeaPatch, NewDeskItem } from './types';
 
 export interface Dashboard {
@@ -33,6 +34,8 @@ export interface DataApi {
    * then answers with its built-in rules instead.
    */
   askAssistant?: (question: string) => Promise<AssistantReply>;
+  /** Sends product feedback (the feedback button). */
+  sendFeedback(input: FeedbackInput): Promise<void>;
 }
 
 export interface AssistantReply {
@@ -56,4 +59,5 @@ export const localDataApi: DataApi = {
   },
   deleteItem: local.deleteItem,
   dashboard: local.dashboard,
+  sendFeedback: local.sendFeedback,
 };

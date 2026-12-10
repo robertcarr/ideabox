@@ -3,6 +3,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { Alert, Box, Button, Chip, CircularProgress, IconButton, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState, type FormEvent } from 'react';
 import type { UseAssistant } from '../../hooks/useAssistant';
+import { desk } from '../../theme/tokens';
 import { QUICK_PROMPTS } from '../../lib/assistant';
 
 interface Props {
@@ -41,7 +42,7 @@ export function AssistantBar({ assistant, onAsk }: Props) {
         bottom: 16,
         transform: 'translateX(-50%)',
         width: 'min(720px, calc(100% - 32px))',
-        zIndex: 20_000,
+        zIndex: desk.layers.overlay,
         p: 1.5,
         borderRadius: 2,
       }}
