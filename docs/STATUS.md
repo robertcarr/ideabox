@@ -1,13 +1,13 @@
 # Status: where things stand and how to pick up
 
-Last updated: **2026-12-09**, at commit `c205e8a` on `main` (pushed to github.com/robertcarr/ideabox).
+Last updated: **2026-12-10**. Deployed to dev from branch `feature/sketch` (AI provider switch, coach prompts, Sketch, grid snap, Ergo); not yet merged to `main`.
 Update this page whenever a milestone moves or something is deployed.
 
 ## In one paragraph
 
 The Desk prototype became a deployed app on the dev AWS account.
 Ideas and desk items are saved on the server once someone signs in (M1), the sign-in pages are branded, ideas have a description and priority, desk cards roll up to their essentials and can be colored, there is a Sketch item for drawings and simple diagrams, the desk can snap items to its grid, and Home's assistant answers questions with Amazon Ergo 1.0 on Bedrock for now (D12; Claude once AWS enables it), the first slice of M4.
-Nobody has signed in on dev yet, and Claude has not answered a real question yet: those two checks are the next thing to do.
+The deployed assistant has answered a test question with Ergo (2026-12-10). Nobody has signed in on dev yet: that check is the next thing to do.
 
 ## Milestones
 
