@@ -141,6 +141,14 @@ export function seedData(now = new Date()): { ideas: Idea[]; items: DeskItem[] }
       y: 560,
       z: 6,
       title: 'Working prototype',
+      // Same steps as the server's demo (onboarding.py).
+      steps: [
+        { id: 'g1', text: 'Sketch the panel mount', done: true },
+        { id: 'g2', text: 'Sew a test lid pocket', done: true },
+        { id: 'g3', text: 'Wire the battery and USB port', done: false },
+        { id: 'g4', text: 'Field test on a day hike', done: false },
+        { id: 'g5', text: 'Fix what broke', done: false },
+      ],
       done: 2,
       total: 5,
     },
@@ -180,7 +188,7 @@ export function seedData(now = new Date()): { ideas: Idea[]; items: DeskItem[] }
       ideaId: 'idea-solar',
       kind: 'folder',
       x: 100,
-      y: 740,
+      y: 960,
       z: 9,
       title: 'Research',
       entries: [

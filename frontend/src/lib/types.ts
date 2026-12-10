@@ -73,7 +73,16 @@ export type ImageItem = ItemBase & {
   naturalHeight: number;
 };
 export type TodosItem = ItemBase & { kind: 'todos'; title: string; todos: Todo[] };
-export type GoalItem = ItemBase & { kind: 'goal'; title: string; done: number; total: number };
+export interface GoalStep {
+  id: ID;
+  text: string;
+  done: boolean;
+}
+/**
+ * A goal and the steps to reach it. `done` and `total` count the steps, for anything that only needs
+ * progress; goals saved before steps had names have only the counts (see goalSteps in lib/goal.ts).
+ */
+export type GoalItem = ItemBase & { kind: 'goal'; title: string; steps?: GoalStep[]; done: number; total: number };
 export type ReminderItem = ItemBase & { kind: 'reminder'; text: string; at: string };
 /** A small spreadsheet. `cells` holds what was typed; formulas start with "=". */
 export type SheetItem = ItemBase & { kind: 'sheet'; title: string; cells: string[][] };

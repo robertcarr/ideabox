@@ -4,7 +4,7 @@ import re
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .base import ItemModel, KindSpec, Plugin, ToolContext, ToolSpec
 
@@ -57,11 +57,21 @@ class Todos(ItemModel):
     todos: list[Todo] = Field(default_factory=list, max_length=500)
 
 
+class GoalStep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(min_length=1, max_length=60)
+    text: str = Field(default="", max_length=300)
+    done: bool = False
+
+
 class Goal(ItemModel):
     kind: Literal["goal"]
     title: str = Title
+    # The named steps. `done` and `total` are their counts, kept for readers that only need progress;
+    # goals saved before steps existed have only the counts.
+    steps: list[GoalStep] | None = Field(default=None, max_length=100)
     done: int = Field(default=0, ge=0)
-    total: int = Field(default=3, ge=1, le=1_000)
+    total: int = Field(default=3, ge=0, le=1_000)
 
 
 class Reminder(ItemModel):
@@ -106,7 +116,7 @@ KIND_TEXT: list[tuple[type[ItemModel], tuple[str, ...]]] = [
     (Sticky, ("text",)),
     (Image, ("alt", "caption")),
     (Todos, ("title", "todos")),
-    (Goal, ("title",)),
+    (Goal, ("title", "steps")),
     (Reminder, ("text",)),
     (Sheet, ("title", "cells")),
     (Embed, ("title",)),
@@ -164,6 +174,12 @@ def item_text(item: dict[str, Any], fields: tuple[str, ...] | None = None) -> st
 def _item_details(item: dict[str, Any]) -> dict[str, Any]:
     """State the text leaves out, so the AI can answer "what is due" or "how far along": done
     flags and due dates of to-dos, a goal's progress, a reminder's time, a link's address."""
+    if item.get("kind") == "goal" and item.get("steps"):
+        return {
+            "done": item.get("done", 0),
+            "total": item.get("total", 0),
+            "steps": [{"text": s.get("text", ""), "done": bool(s.get("done"))} for s in item["steps"]],
+        }
     if item.get("kind") == "todos":
         return {
             "todos": [

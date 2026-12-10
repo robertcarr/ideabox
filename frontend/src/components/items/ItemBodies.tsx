@@ -1,10 +1,10 @@
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
-import RemoveIcon from '@mui/icons-material/Remove';
 import { Box, Button, Checkbox, IconButton, InputBase, LinearProgress, Stack, Typography } from '@mui/material';
 import { useId, useRef } from 'react';
 import { newId } from '../../lib/api';
-import type { DeskItemPatch, GoalItem, ImageItem, NoteItem, ReminderItem, StickyItem, TodosItem } from '../../lib/types';
+import { goalSteps, newStep, stepsPatch } from '../../lib/goal';
+import type { DeskItemPatch, GoalItem, GoalStep, ImageItem, NoteItem, ReminderItem, StickyItem, TodosItem } from '../../lib/types';
 import { HoverPreview } from './HoverPreview';
 import { RichTextEditor } from './RichTextEditor';
 
@@ -176,13 +176,20 @@ export function TodosBody({ item, onChange }: { item: TodosItem; onChange: OnIte
   );
 }
 
+/** A goal: a name, a progress bar, and named steps to tick off. */
 export function GoalBody({ item, onChange }: { item: GoalItem; onChange: OnItemChange }) {
-  const pct = item.total > 0 ? Math.round((item.done / item.total) * 100) : 0;
-  const setDone = (done: number) => onChange({ done: Math.min(Math.max(0, done), item.total) });
-  const setTotal = (total: number) => {
-    const t = Math.max(1, total);
-    onChange({ total: t, done: Math.min(item.done, t) });
+  const listRef = useRef<HTMLUListElement>(null);
+  const steps = goalSteps(item);
+  const done = steps.filter((s) => s.done).length;
+  const pct = steps.length ? Math.round((done / steps.length) * 100) : 0;
+  const setSteps = (next: GoalStep[], debounce = false) => onChange(stepsPatch(next), { debounce });
+
+  /** Adds a step after `index` (or at the end) and puts the cursor in it. */
+  const addStep = (index = steps.length - 1) => {
+    setSteps([...steps.slice(0, index + 1), newStep(), ...steps.slice(index + 1)]);
+    requestAnimationFrame(() => listRef.current?.querySelectorAll<HTMLTextAreaElement>('[data-step-text]')[index + 1]?.focus());
   };
+
   return (
     <Stack spacing={1.25}>
       <InputBase
@@ -192,27 +199,61 @@ export function GoalBody({ item, onChange }: { item: GoalItem; onChange: OnItemC
         slotProps={{ input: { 'aria-label': 'Goal' } }}
         sx={{ ...fieldSx, typography: 'h3' }}
       />
-      <LinearProgress
-        variant="determinate"
-        value={pct}
-        aria-label={`${item.title || 'Goal'} progress`}
-        sx={{ height: 8, borderRadius: 1, bgcolor: 'desk.main' }}
-      />
-      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-        <IconButton aria-label="One step fewer done" size="small" onClick={() => setDone(item.done - 1)} disabled={item.done <= 0}>
-          <RemoveIcon fontSize="small" />
-        </IconButton>
-        <Typography variant="body1" aria-live="polite" sx={{ minWidth: 96, textAlign: 'center' }}>
-          {item.done} of {item.total} steps
+      <Stack spacing={0.5}>
+        <LinearProgress
+          variant="determinate"
+          value={pct}
+          aria-label={`${item.title || 'Goal'} progress`}
+          aria-valuetext={`${done} of ${steps.length} steps done`}
+          sx={{ height: 8, borderRadius: 1, bgcolor: 'desk.main' }}
+        />
+        <Typography variant="body2" color="text.secondary" aria-live="polite">
+          {steps.length ? `${done} of ${steps.length} steps done` : 'No steps yet. Add the first one.'}
         </Typography>
-        <IconButton aria-label="One more step done" size="small" onClick={() => setDone(item.done + 1)} disabled={item.done >= item.total}>
-          <AddIcon fontSize="small" />
-        </IconButton>
-        <Box sx={{ flex: 1 }} />
-        <Button size="small" color="inherit" onClick={() => setTotal(item.total + 1)}>
-          Add step
-        </Button>
       </Stack>
+      <Box component="ul" ref={listRef} aria-label="Steps" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+        {steps.map((step, n) => (
+          <Stack component="li" key={step.id} direction="row" spacing={0.5} sx={{ alignItems: 'center', minHeight: 40 }}>
+            <Checkbox
+              checked={step.done}
+              onChange={() => setSteps(steps.map((s) => (s.id === step.id ? { ...s, done: !s.done } : s)))}
+              slotProps={{ input: { 'aria-label': `Done: ${step.text || `step ${n + 1}`}` } }}
+              sx={{ p: 1 }}
+            />
+            <InputBase
+              value={step.text}
+              onChange={(e) => setSteps(steps.map((s) => (s.id === step.id ? { ...s, text: e.target.value } : s)), true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addStep(n);
+                }
+              }}
+              placeholder={`Step ${n + 1}`}
+              multiline
+              slotProps={{ input: { 'aria-label': `Step ${n + 1}`, 'data-step-text': true, maxLength: 300 } as object }}
+              sx={{
+                ...fieldSx,
+                flex: 1,
+                typography: 'body1',
+                textDecoration: step.done ? 'line-through' : 'none',
+                color: step.done ? 'text.secondary' : 'text.primary',
+              }}
+            />
+            <IconButton
+              size="small"
+              aria-label={`Remove ${step.text || `step ${n + 1}`}`}
+              onClick={() => setSteps(steps.filter((s) => s.id !== step.id))}
+              sx={{ color: 'text.secondary' }}
+            >
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Stack>
+        ))}
+      </Box>
+      <Button size="small" startIcon={<AddIcon />} onClick={() => addStep()} sx={{ alignSelf: 'flex-start' }}>
+        Add step
+      </Button>
     </Stack>
   );
 }
