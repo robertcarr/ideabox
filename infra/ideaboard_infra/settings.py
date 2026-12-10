@@ -8,6 +8,16 @@ BACKEND_BUILD = REPO_ROOT / "backend" / "build"
 LOCAL_DEV_ORIGIN = "http://localhost:5173"
 
 
+# (model, fallback model) per provider: Bedrock prefixes Anthropic's model names with "anthropic.".
+# For now the default is Amazon Ergo on Bedrock (Converse API), while Claude on Bedrock awaits AWS's review.
+DEFAULT_AI_PROVIDER = "bedrock-converse"
+AI_MODELS = {
+    "bedrock-converse": ("us.amazon.ergo-1.0", "us.amazon.ergo-1.0"),
+    "bedrock": ("anthropic.claude-haiku-5-5", "anthropic.claude-sonnet-5-5"),
+    "anthropic": ("claude-haiku-5-5", "claude-sonnet-5-5"),
+}
+
+
 @dataclass(frozen=True)
 class Settings:
     stage: str
@@ -17,10 +27,20 @@ class Settings:
     google_client_secret: pulumi.Input[str] | None = None
     # Public product name. Resource names keep the code name "ideaboard" so a rename never recreates them.
     app_name: str = "Ideaboard"
-    # The assistant: Claude on Amazon Bedrock (model ids as Bedrock names them).
-    ai_model: str = "anthropic.claude-haiku-5-5"
-    ai_fallback_model: str = "anthropic.claude-sonnet-5-5"
+    # The assistant: which provider serves Claude ("bedrock" or "anthropic"), and which models.
+    # Empty model names mean that provider's defaults (AI_MODELS); names differ by provider.
+    ai_provider: str = DEFAULT_AI_PROVIDER
+    ai_model: str = ""
+    ai_fallback_model: str = ""
     ai_daily_questions: int = 50
+
+    @property
+    def models(self) -> tuple[str, str]:
+        """(model, fallback model) for the configured provider."""
+        if self.ai_provider not in AI_MODELS:
+            raise ValueError(f"ideaboard:aiProvider must be one of {sorted(AI_MODELS)}, not {self.ai_provider!r}.")
+        default, fallback = AI_MODELS[self.ai_provider]
+        return self.ai_model or default, self.ai_fallback_model or fallback
 
     @property
     def prefix(self) -> str:

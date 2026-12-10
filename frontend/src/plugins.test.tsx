@@ -62,6 +62,7 @@ describe('plugin registry', () => {
       'proscons',
       'reminder',
       'sheet',
+      'sketch',
       'embed',
       'folder',
       'link',

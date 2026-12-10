@@ -4,10 +4,11 @@
  */
 import { corePlugin } from './core';
 import { prosConsPlugin } from './proscons';
+import { sketchPlugin } from './sketch';
 import { listPlugins, registerPlugin } from './registry';
 import type { Plugin } from './types';
 
-export const BUILT_IN_PLUGINS: Plugin[] = [corePlugin, prosConsPlugin];
+export const BUILT_IN_PLUGINS: Plugin[] = [corePlugin, prosConsPlugin, sketchPlugin];
 
 export function installPlugins(plugins: Plugin[] = BUILT_IN_PLUGINS): void {
   const installed = new Set(listPlugins().map((p) => p.id));

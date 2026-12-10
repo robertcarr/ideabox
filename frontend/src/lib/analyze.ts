@@ -295,6 +295,36 @@ export async function analyzeItem(ctx: AssistantContext, item: DeskItem, request
   };
 }
 
+/** What each quick action asks a connected model to do with an item. */
+const ACTION_REQUESTS: Record<ItemAction, string> = {
+  feedback: 'Give me feedback on this item: what is strong, what is unclear or missing, and how to make it better.',
+  expand: 'Suggest ways to expand on this item: ideas, angles or details worth adding.',
+  risks: 'What are the risks, weak spots and open questions in this item?',
+  todos: 'Turn this item into concrete next steps. Each point is one to-do that starts with a verb.',
+};
+
+/** The action and the words to send a connected model for a request from the sparkle panel. */
+export function modelRequest(request: AnalysisRequest): { action: ItemAction; text: string; prompt?: string } {
+  const prompt = request.prompt?.trim() || undefined;
+  const action = (prompt ? actionForPrompt(prompt) : null) ?? request.action ?? 'feedback';
+  return { action, text: prompt ?? ACTION_REQUESTS[action], prompt };
+}
+
+/** A connected model's answer ("- " lines) as an analysis; for to-dos, each point is also a to-do. */
+export function analysisFromAnswer(item: DeskItem, request: AnalysisRequest, answer: string): ItemAnalysis {
+  const { action, prompt } = modelRequest(request);
+  const lines = answer.split('\n').map((l) => l.trim()).filter(Boolean);
+  const bullets = lines.filter((l) => /^([-*•]|\d+[.)])\s+/.test(l)).map((l) => l.replace(/^([-*•]|\d+[.)])\s+/, '').trim());
+  const points = (bullets.length ? bullets : lines).filter(Boolean);
+  return {
+    action,
+    heading: `${HEADINGS[action]} ${itemLabel(item)}`,
+    points: points.length ? points : ['The assistant had nothing to add. Try asking in a different way.'],
+    todos: action === 'todos' ? points.slice(0, MAX_POINTS) : [],
+    prompt,
+  };
+}
+
 /** The analysis as a note to pin beside the item. */
 export function analysisToNote(item: DeskItem, analysis: ItemAnalysis): NewDeskItem {
   const ask = analysis.prompt ? `<p><em>You asked: ${escapeHtml(analysis.prompt)}</em></p>` : '';

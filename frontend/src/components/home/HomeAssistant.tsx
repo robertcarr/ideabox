@@ -5,6 +5,7 @@ import type { DashboardData } from '../../hooks/useDashboard';
 import { useHomeAssistant } from '../../hooks/useHomeAssistant';
 import { HOME_PROMPTS } from '../../lib/homeAssistant';
 import type { ID } from '../../lib/types';
+import { AiCoachSettings } from '../shell/AiCoachSettings';
 
 interface Props {
   data: DashboardData;
@@ -17,6 +18,7 @@ interface Props {
 export function HomeAssistant({ data, featuredIdea, onOpenIdea }: Props) {
   const assistant = useHomeAssistant(data);
   const [prompt, setPrompt] = useState('');
+  const [coachOpen, setCoachOpen] = useState(false);
   const titles = new Map(data.ideas.map((i) => [i.id, i.title || 'Untitled idea']));
 
   const submit = (e: FormEvent) => {
@@ -30,10 +32,16 @@ export function HomeAssistant({ data, featuredIdea, onOpenIdea }: Props) {
       <Stack spacing={2}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <AutoAwesomeIcon color="primary" aria-hidden="true" />
-          <Typography id="home-assistant-title" variant="h2">
+          <Typography id="home-assistant-title" variant="h2" sx={{ flex: 1 }}>
             Ask about your ideas
           </Typography>
+          {assistant.usesAi && (
+            <Button size="small" onClick={() => setCoachOpen(true)}>
+              Personalize your coach
+            </Button>
+          )}
         </Stack>
+        {assistant.usesAi && <AiCoachSettings open={coachOpen} onClose={() => setCoachOpen(false)} />}
 
         <Stack component="form" direction={{ xs: 'column', sm: 'row' }} spacing={1} onSubmit={submit} sx={{ alignItems: { sm: 'flex-start' } }}>
           <TextField

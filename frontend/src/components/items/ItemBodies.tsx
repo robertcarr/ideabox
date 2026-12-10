@@ -95,7 +95,7 @@ export function TodosBody({ item, onChange }: { item: TodosItem; onChange: OnIte
     setTodos([...item.todos, { id: newId('todo'), text: '', done: false }]);
     // Focus the new row once it renders.
     requestAnimationFrame(() => {
-      const inputs = listRef.current?.querySelectorAll<HTMLInputElement>('input[data-todo-text]');
+      const inputs = listRef.current?.querySelectorAll<HTMLTextAreaElement>('[data-todo-text]');
       inputs?.[inputs.length - 1]?.focus();
     });
   };
@@ -138,6 +138,8 @@ export function TodosBody({ item, onChange }: { item: TodosItem; onChange: OnIte
                 }
               }}
               placeholder="New to-do"
+              // Long to-dos wrap instead of being cut off (Enter still adds the next one).
+              multiline
               slotProps={{ input: { 'aria-label': 'To-do text', 'data-todo-text': true } as object }}
               sx={{
                 ...fieldSx,

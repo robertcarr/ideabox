@@ -58,12 +58,26 @@ export interface UseDesk {
   clearNotice: () => void;
 }
 
+/** Keeps an item on the desk, and clear of the toolbar along the desk's left edge. */
 export function clampToDesk(item: Pick<DeskItem, 'kind'>, x: number, y: number): Point {
   const width = widthOf(item);
   return {
-    x: Math.round(Math.min(Math.max(0, x), desk.width - width)),
+    x: Math.round(Math.min(Math.max(desk.toolbarGutter, x), desk.width - width)),
     y: Math.round(Math.min(Math.max(0, y), desk.height - 80)),
   };
+}
+
+/** The nearest grid point (the desk's dots) to a position. */
+export function snapToGrid(p: Point): Point {
+  const s = desk.dotSpacing;
+  const snap = (n: number) => Math.round((n - s / 2) / s) * s + s / 2;
+  return { x: snap(p.x), y: snap(p.y) };
+}
+
+/** Where an item lands: snapped to the grid when that is on, then kept on the desk. */
+export function placeOnDesk(item: Pick<DeskItem, 'kind'>, x: number, y: number, snap: boolean): Point {
+  const p = snap ? snapToGrid({ x, y }) : { x, y };
+  return clampToDesk(item, p.x, p.y);
 }
 
 /** A small random tilt for stickies and images, so the desk does not look like a grid. */

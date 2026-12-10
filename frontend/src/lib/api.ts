@@ -17,6 +17,7 @@ const KEYS = {
   items: (ideaId: ID) => `${PREFIX}items:${ideaId}`,
   activity: (ideaId: ID) => `${PREFIX}activity:${ideaId}`,
   feedback: `${PREFIX}feedback`,
+  aiProfile: `${PREFIX}aiProfile`,
 };
 
 export class StorageFullError extends Error {
@@ -253,3 +254,23 @@ export interface FeedbackInput {
 }
 
 export type FeedbackKind = 'suggestion' | 'missing' | 'problem' | 'praise';
+
+/** The person's own prompt for the AI coach (kept in this browser when there is no server). */
+export async function getAiProfile(): Promise<AiProfile> {
+  await simulateNetwork();
+  return read<AiProfile>(KEYS.aiProfile, { prompt: '' });
+}
+
+export async function saveAiProfile(prompt: string): Promise<AiProfile> {
+  await simulateNetwork();
+  const profile = { prompt: prompt.trim().slice(0, MAX_AI_PROFILE) };
+  write(KEYS.aiProfile, profile);
+  return profile;
+}
+
+export interface AiProfile {
+  prompt: string;
+}
+
+/** Matches the server's limit (backend/src/ideaboard_core/ai_prompts.py). */
+export const MAX_AI_PROFILE = 2000;

@@ -20,6 +20,7 @@ import type { ID, Idea } from '../../lib/types';
 import { radii } from '../../theme/tokens';
 import { AccountMenu } from './AccountMenu';
 import { brand } from '../../config/brand';
+import { build, buildLabel, builtAtText } from '../../config/build';
 
 export const HOME = 'home';
 
@@ -99,9 +100,20 @@ export function TopBar({ ideas, active, onSelect, onCreate }: Props) {
   return (
     <Box component="header" sx={{ bgcolor: 'chrome.main', color: 'chrome.text' }}>
       <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-end', px: 3, pt: 1 }}>
-        <Typography component="p" variant="h3" sx={{ fontWeight: 700, pb: 1.25, whiteSpace: 'nowrap' }}>
-          {brand.name}
-        </Typography>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', pb: 1.25 }}>
+          <Typography component="p" variant="h3" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+            {brand.name}
+          </Typography>
+          {/* Which build is running, kept quiet; the build time shows on hover. */}
+          <Typography
+            component="p"
+            title={builtAtText() || undefined}
+            aria-label={`Version ${build.version}, build ${build.id}`}
+            sx={{ fontSize: 11, color: 'chrome.textMuted', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
+          >
+            {buildLabel}
+          </Typography>
+        </Stack>
         <Tabs
           value={active}
           onChange={(_, id: ID) => onSelect(id)}

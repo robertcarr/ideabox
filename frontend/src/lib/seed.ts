@@ -1,7 +1,21 @@
 import { emptyRecord, recordActivity, type ActivityRecord } from './activity';
+import type { SketchShape } from '../plugins/sketch/types';
 import type { DeskItem, Idea } from './types';
 
 /** Sample content shown the first time the prototype runs. */
+/** A small diagram for the Sketch item; the same drawing as the server's demo (onboarding.py). */
+const DEMO_SKETCH_SHAPES: SketchShape[] = [
+  { id: 'sun', type: 'oval', color: 'gold', x: 40, y: 24, w: 110, h: 56, text: 'Sun' },
+  { id: 'a0', type: 'arrow', color: 'gold', x1: 95, y1: 84, x2: 95, y2: 136 },
+  { id: 'panel', type: 'box', color: 'blue', x: 30, y: 140, w: 130, h: 64, text: 'Solar panel' },
+  { id: 'a1', type: 'arrow', color: 'ink', x1: 166, y1: 172, x2: 226, y2: 172 },
+  { id: 'battery', type: 'box', color: 'green', x: 232, y: 140, w: 130, h: 64, text: 'Battery pack' },
+  { id: 'a2', type: 'arrow', color: 'ink', x1: 368, y1: 172, x2: 428, y2: 172 },
+  { id: 'phone', type: 'box', color: 'purple', x: 434, y: 140, w: 130, h: 64, text: 'Phone' },
+  { id: 'note', type: 'text', color: 'red', x: 30, y: 250, text: 'Panel clips off; the battery stays in the bag' },
+  { id: 'tick', type: 'pen', color: 'red', points: [30, 290, 60, 296, 100, 288, 140, 297, 180, 289, 220, 295] },
+];
+
 export function seedData(now = new Date()): { ideas: Idea[]; items: DeskItem[] } {
   const day = (offset: number) => {
     const d = new Date(now);
@@ -104,6 +118,7 @@ export function seedData(now = new Date()): { ideas: Idea[]; items: DeskItem[] }
     {
       ...base,
       id: 'item-todos',
+      accent: 'red',
       ideaId: 'idea-solar',
       kind: 'todos',
       x: 820,
@@ -119,6 +134,7 @@ export function seedData(now = new Date()): { ideas: Idea[]; items: DeskItem[] }
     {
       ...base,
       id: 'item-goal',
+      accent: 'green',
       ideaId: 'idea-solar',
       kind: 'goal',
       x: 100,
@@ -131,6 +147,7 @@ export function seedData(now = new Date()): { ideas: Idea[]; items: DeskItem[] }
     {
       ...base,
       id: 'item-call',
+      accent: 'red',
       ideaId: 'idea-solar',
       kind: 'reminder',
       x: 1180,
@@ -159,6 +176,7 @@ export function seedData(now = new Date()): { ideas: Idea[]; items: DeskItem[] }
     {
       ...base,
       id: 'item-research',
+      accent: 'blue',
       ideaId: 'idea-solar',
       kind: 'folder',
       x: 100,
@@ -174,6 +192,7 @@ export function seedData(now = new Date()): { ideas: Idea[]; items: DeskItem[] }
     {
       ...base,
       id: 'item-link',
+      accent: 'blue',
       ideaId: 'idea-solar',
       kind: 'link',
       x: 1180,
@@ -181,6 +200,18 @@ export function seedData(now = new Date()): { ideas: Idea[]; items: DeskItem[] }
       z: 10,
       url: 'https://en.wikipedia.org/wiki/Solar_panel',
       title: 'How solar panels work',
+    },
+    {
+      ...base,
+      id: 'item-sketch',
+      accent: 'gold',
+      ideaId: 'idea-solar',
+      kind: 'sketch',
+      x: 520,
+      y: 740,
+      z: 12,
+      title: 'How the power flows',
+      shapes: DEMO_SKETCH_SHAPES,
     },
     {
       ...base,

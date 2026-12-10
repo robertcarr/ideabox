@@ -45,6 +45,8 @@ class Placement(BaseModel):
     collapsed: bool | None = None  # rolled up on the desk
     # A color the person chose to group or highlight the item (frontend/src/theme/tokens.ts, itemAccents).
     accent: Literal["red", "gold", "green", "blue", "purple", "pink"] | None = None
+    # A width the person resized the item to, in px (frontend tokens: itemMinWidth, itemMaxWidth).
+    width: float | None = Field(default=None, ge=160, le=1200)
 
 
 def _split(data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

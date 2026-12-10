@@ -2,6 +2,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import { Alert, Box, Button, IconButton, LinearProgress, Popover, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useDataApi } from '../../hooks/dataApi';
 import { useItemAnalysis } from '../../hooks/useItemAnalysis';
 import { ITEM_ACTIONS } from '../../lib/analyze';
 import type { DeskItem } from '../../lib/types';
@@ -21,6 +22,7 @@ export function AnalyzeItemButton({ item, label }: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [prompt, setPrompt] = useState('');
   const analysis = useItemAnalysis(item);
+  const usesAi = Boolean(useDataApi().askAssistant);
   const titleId = useId();
   const busy = analysis.status === 'loading';
 
@@ -146,6 +148,11 @@ export function AnalyzeItemButton({ item, label }: Props) {
                     <li key={p}>{p}</li>
                   ))}
                 </Box>
+                {usesAi && (
+                  <Typography variant="caption" color="text.secondary">
+                    Answered by AI from this item and your desk. Check anything important.
+                  </Typography>
+                )}
                 <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
                   {/* aria-disabled, not disabled: a disabled button would drop keyboard focus out of the panel. */}
                   <Button

@@ -22,7 +22,7 @@ vi.mock('./lib/images', async (importOriginal) => ({
 async function folderWithUploads(files: File[]) {
   const user = userEvent.setup();
   render(<App />);
-  const box = await screen.findByRole('article', { name: 'Folder: Research' });
+  const box = await screen.findByRole('article', { name: 'Folder: Research (Blue)' });
   const input = box.querySelector<HTMLInputElement>('input[type="file"]')!;
   await user.upload(input, files);
   const tree = within(box).getByRole('tree');

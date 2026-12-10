@@ -1,13 +1,13 @@
 # Status: where things stand and how to pick up
 
-Last updated: **2026-12-09**, at commit `c205e8a` on `main` (pushed to github.com/robertcarr/ideabox).
+Last updated: **2026-12-10**. Deployed to dev from branch `feature/sketch` (AI provider switch, coach prompts, Sketch, grid snap, Ergo); not yet merged to `main`.
 Update this page whenever a milestone moves or something is deployed.
 
 ## In one paragraph
 
 The Desk prototype became a deployed app on the dev AWS account.
-Ideas and desk items are saved on the server once someone signs in (M1), the sign-in pages are branded, ideas have a description and priority, desk cards roll up to their essentials, and Home's assistant answers questions with Claude Haiku 5.5 on Amazon Bedrock (first slice of M4).
-Nobody has signed in on dev yet, and Claude has not answered a real question yet: those two checks are the next thing to do.
+Ideas and desk items are saved on the server once someone signs in (M1), the sign-in pages are branded, ideas have a description and priority, desk cards roll up to their essentials and can be colored, there is a Sketch item for drawings and simple diagrams, the desk can snap items to its grid, and Home's assistant answers questions with Amazon Ergo 1.0 on Bedrock for now (D12; Claude once AWS enables it), the first slice of M4.
+The deployed assistant has answered a test question with Ergo (2026-12-10). Nobody has signed in on dev yet: that check is the next thing to do.
 
 ## Milestones
 
@@ -20,11 +20,11 @@ Nobody has signed in on dev yet, and Claude has not answered a real question yet
 | M4 AI | First slice deployed (Home assistant on Claude). Next: suggestions, desk assistant and item analysis on Claude |
 | M5 Subscriptions, M6 Admin, M7 Launch | Not started |
 
-Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decisions D1–D10 are in its *Decisions* table.
+Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decisions D1–D12 are in its *Decisions* table.
 
 ## Waiting on the user
 
-1. **Enable Anthropic models in Bedrock** for account `476474658599` (Bedrock console › Model access › Anthropic; a use-case form only the account owner should fill in).
+1. **Claude, when wanted:** the assistant runs on Amazon Ergo for now (D12). AWS is reviewing the account before enabling Anthropic models on Bedrock (as of 2026-12-10); once approved, set `ideaboard:aiProvider` to `bedrock` and deploy. Or use Anthropic's API (key command in [DEPLOY.md](DEPLOY.md), *The AI assistant*).
 2. **Sign in on dev** (https://dev.dfrrn4m9hdfjd.amplifyapp.com) and check: the *Demo: Solar backpack* idea appears; edits, description, priority and rolling up survive a reload; deleting an idea works.
 3. **Ask Home's assistant a real question** (e.g. "What's due this week?"). If it fails, read the assistant's log (below).
 4. Optional: a Google Cloud OAuth client for Google sign-in ([DEPLOY.md](DEPLOY.md), *Google sign-in*).
@@ -43,7 +43,7 @@ Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decis
 | Lambdas | `ideaboard-dev-api`, `ideaboard-dev-assistant` (`mcp` is built, not deployed) |
 | Logs | CloudWatch `/aws/lambda/ideaboard-dev-api`, `/aws/lambda/ideaboard-dev-assistant`, `/aws/apigateway/ideaboard-dev-http` |
 | Pulumi | stack `dev`; state `s3://ideaboard-pulumi-state-476474658599`; secrets `alias/ideaboard-pulumi-secrets`. Scripts set `PULUMI_BACKEND_URL` themselves |
-| AI model | `anthropic.claude-haiku-5-5`, fallback `anthropic.claude-sonnet-5-5`, 50 questions per person per day (stack settings `ideaboard:aiModel`, `aiFallbackModel`, `aiDailyQuestions`) |
+| AI | Provider `bedrock-converse` with Amazon Ergo 1.0 (`us.amazon.ergo-1.0`) for now; or `bedrock` / `anthropic` for Claude Haiku 5.5 with Sonnet 5.5 as fallback (`ideaboard:aiProvider`); 50 questions per person per day. Anthropic API key secret `ideaboard-dev/anthropic-api-key`. Leader prompt: `scripts/set_leader_prompt.sh` |
 | Product name | `Ideaboard`, a setting everywhere (D6): `VITE_APP_NAME`, `APP_NAME`, `ideaboard:appName` |
 
 ## How to resume
@@ -79,6 +79,12 @@ AWS_PROFILE=ideabox-dev aws logs tail /aws/lambda/ideaboard-dev-assistant --sinc
 - **Bundle size** is about 1.3 MB (not code-split yet).
 - **The Amplify preview diff** (custom headers) shows on every deploy and is cosmetic.
 
+## Desk placement
+
+- **Toolbar gutter:** no item is placed left of `desk.toolbarGutter` (84 px), so the toolbar floating over the desk's left edge never hides a handle. Items saved further left are shown at the gutter and saved there when next moved (`clampToDesk` in `frontend/src/hooks/useDesk.ts`).
+- **Resizing:** drag a card's right edge, or focus that edge and use Left/Right (Shift for bigger steps, Home to reset); "Reset width" is in the ⋯ menu. Saved as the item's `width` (160 to 1200 px; on the grid when snapping). Long to-dos also wrap now instead of being cut off.
+- **Snap to grid:** the grid button at the bottom of the desk toolbar. When on, dragging, arrow keys (one grid square, four with Shift) and new items line up with the desk's dots. Remembered per browser (`ideaboard:v1:gridSnap`); turning it on does not move existing items.
+
 ## Product feedback
 
 People send feedback with the round button at the bottom right (rating, topic, note). It is stored in the table under `FEEDBACK#<YYYY-MM>` (newest last), with the sender's user id, the page (home or idea) and the app version. Until the admin area exists (M6), read a month with `FeedbackStore(table).list_month("2026-12")` (`backend/src/ideaboard_core/feedback_store.py`) or a DynamoDB query on that partition. Locally (no backend) it is kept in the browser under `ideaboard:v1:feedback`.
@@ -86,7 +92,7 @@ People send feedback with the round button at the bottom right (rating, topic, n
 ## Next steps, in order
 
 1. Finish the M1 and M4 checks above with the user.
-2. M4: let the assistant suggest items (`suggest_item`, pending until kept), then move the desk assistant and per-item analysis from the rule-based stand-ins (`frontend/src/lib/assistant.ts`, `analyze.ts`) to Claude.
+2. M4: let the assistant suggest items (`suggest_item`, pending until kept), then move the desk assistant bar from its rule-based stand-in (`frontend/src/lib/assistant.ts`) to the model. Per-item analysis (the sparkle button) already uses the model when signed in (`about` on `POST /assistant/questions`); signed out it keeps the stand-in (`analyze.ts`).
 3. M2: files and images in S3 (presigned uploads), our own link snapshots.
 4. M3: sharing, invites, live updates (WebSockets), which also allows streaming AI answers.
 
@@ -99,6 +105,7 @@ People send feedback with the round button at the bottom right (rating, topic, n
 | Deploying, settings, sign-in style, AI settings | [DEPLOY.md](DEPLOY.md) |
 | Adding widgets and AI tools (plugins), MCP | [PLUGINS.md](PLUGINS.md) |
 | Other design directions | [POSSIBILITIES.md](POSSIBILITIES.md) |
+| Running costs, pricing, profitability (estimate, 2026-12-10) | [COSTS_AND_PRICING.md](COSTS_AND_PRICING.md) |
 | Frontend | `frontend/README.md`; data layer `src/lib/dataApi.ts` (local) and `src/lib/remoteApi.ts` (API) |
 | Backend | `backend/src/ideaboard_core/`: `desk_store.py` (data), `items.py` (validation), `assistant.py` (Claude loop), `assistant_store.py`, `onboarding.py` (demo idea), `plugins/`; Lambdas in `backend/functions/` |
 | Infrastructure | `infra/ideaboard_infra/` (Pulumi, Python); routes in `api.py` |

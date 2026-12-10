@@ -17,6 +17,28 @@ def _day(today: date, offset: int) -> str:
     return (today + timedelta(days=offset)).isoformat()
 
 
+# A small diagram for the Sketch item: how power flows from the sun to the phone.
+# Same drawing as the local demo (frontend/src/lib/seed.ts).
+DEMO_SKETCH_SHAPES: list[dict[str, Any]] = [
+    {"id": "sun", "type": "oval", "color": "gold", "x": 40, "y": 24, "w": 110, "h": 56, "text": "Sun"},
+    {"id": "a0", "type": "arrow", "color": "gold", "x1": 95, "y1": 84, "x2": 95, "y2": 136},
+    {"id": "panel", "type": "box", "color": "blue", "x": 30, "y": 140, "w": 130, "h": 64, "text": "Solar panel"},
+    {"id": "a1", "type": "arrow", "color": "ink", "x1": 166, "y1": 172, "x2": 226, "y2": 172},
+    {"id": "battery", "type": "box", "color": "green", "x": 232, "y": 140, "w": 130, "h": 64, "text": "Battery pack"},
+    {"id": "a2", "type": "arrow", "color": "ink", "x1": 368, "y1": 172, "x2": 428, "y2": 172},
+    {"id": "phone", "type": "box", "color": "purple", "x": 434, "y": 140, "w": 130, "h": 64, "text": "Phone"},
+    {
+        "id": "note",
+        "type": "text",
+        "color": "red",
+        "x": 30,
+        "y": 250,
+        "text": "Panel clips off; the battery stays in the bag",
+    },
+    {"id": "tick", "type": "pen", "color": "red", "points": [30, 290, 60, 296, 100, 288, 140, 297, 180, 289, 220, 295]},
+]
+
+
 def demo_items(app_name: str, now: datetime | None = None) -> list[dict[str, Any]]:
     """The demo desk, in creation order. A `"@collection"` containerId refers to the desk folder below."""
     now = now or datetime.now(UTC)
@@ -30,7 +52,8 @@ def demo_items(app_name: str, now: datetime | None = None) -> list[dict[str, Any
             "y": 24,
             "rotation": -1,
             "text": f"Welcome to {app_name}! This demo shows what a desk can hold. "
-            "Delete it any time from the idea's ⋯ menu.",
+            "Colors group things: red is due this week, blue is research, green is progress, gold is design. "
+            "Pick a color from any item's ⋯ menu. Delete this demo any time from the idea's ⋯ menu.",
         },
         {
             "kind": "note",
@@ -55,6 +78,7 @@ def demo_items(app_name: str, now: datetime | None = None) -> list[dict[str, Any
         },
         {
             "kind": "todos",
+            "accent": "red",
             "x": 980,
             "y": 40,
             "title": "To-dos",
@@ -64,8 +88,15 @@ def demo_items(app_name: str, now: datetime | None = None) -> list[dict[str, Any
                 {"id": "t3", "text": "Ask Dana about fabric samples", "done": True, "due": _day(today, 6)},
             ],
         },
-        {"kind": "goal", "x": 340, "y": 400, "title": "Working prototype", "done": 2, "total": 5},
-        {"kind": "reminder", "x": 1340, "y": 40, "text": "Call with battery supplier", "at": call_at.isoformat()},
+        {"kind": "goal", "accent": "green", "x": 340, "y": 400, "title": "Working prototype", "done": 2, "total": 5},
+        {
+            "kind": "reminder",
+            "accent": "red",
+            "x": 1340,
+            "y": 40,
+            "text": "Call with battery supplier",
+            "at": call_at.isoformat(),
+        },
         {
             "kind": "proscons",
             "x": 660,
@@ -89,6 +120,7 @@ def demo_items(app_name: str, now: datetime | None = None) -> list[dict[str, Any
         },
         {
             "kind": "link",
+            "accent": "blue",
             "x": 1340,
             "y": 520,
             "url": "https://en.wikipedia.org/wiki/Solar_panel",
@@ -96,6 +128,7 @@ def demo_items(app_name: str, now: datetime | None = None) -> list[dict[str, Any
         },
         {
             "kind": "folder",
+            "accent": "blue",
             "x": 100,
             "y": 560,
             "title": "Research",
@@ -115,6 +148,14 @@ def demo_items(app_name: str, now: datetime | None = None) -> list[dict[str, Any
                     "createdAt": now.isoformat(),
                 },
             ],
+        },
+        {
+            "kind": "sketch",
+            "accent": "gold",
+            "x": 520,
+            "y": 620,
+            "title": "How the power flows",
+            "shapes": DEMO_SKETCH_SHAPES,
         },
         {"kind": "collection", "x": 1000, "y": 330, "title": "Inspiration", "open": False},
         {

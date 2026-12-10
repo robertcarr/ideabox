@@ -29,5 +29,7 @@ def build(s: Settings) -> dict[str, pulumi.Input[str]]:
         "authDomain": auth.domain,
         "tableName": table.name,
         "googleSignIn": "enabled" if s.google_enabled else "disabled",
-        "aiModel": s.ai_model,
+        "aiProvider": s.ai_provider,
+        "aiModel": s.models[0],
+        "aiApiKeySecret": api.ai_api_key_secret.name,
     }

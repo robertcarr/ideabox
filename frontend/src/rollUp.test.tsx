@@ -43,7 +43,7 @@ describe('rolling up on the desk', () => {
     const user = userEvent.setup();
     const { unmount } = render(<App />);
     const desk = await screen.findByRole('region', { name: 'Desk for Solar backpack' });
-    const card = await within(desk).findByRole('article', { name: 'To-do list: To-dos' });
+    const card = await within(desk).findByRole('article', { name: 'To-do list: To-dos (Red)' });
     expect(within(card).getByDisplayValue('Order 20 W flexible panel')).toBeInTheDocument();
 
     await user.click(within(card).getByRole('button', { name: 'Roll up To-do list: To-dos' }));
@@ -56,7 +56,7 @@ describe('rolling up on the desk', () => {
     await waitFor(async () => expect((await api.listItems('idea-solar')).find((i) => i.kind === 'todos')?.collapsed).toBe(true));
     unmount();
     render(<App />);
-    const again = await within(await screen.findByRole('region', { name: 'Desk for Solar backpack' })).findByRole('article', { name: 'To-do list: To-dos' });
+    const again = await within(await screen.findByRole('region', { name: 'Desk for Solar backpack' })).findByRole('article', { name: 'To-do list: To-dos (Red)' });
     await user.click(within(again).getByRole('button', { name: 'Expand To-do list: To-dos' }));
     expect(within(again).getByDisplayValue('Order 20 W flexible panel')).toBeInTheDocument();
   });

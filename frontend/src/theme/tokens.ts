@@ -62,8 +62,17 @@ export const desk = {
   width: 2400,
   height: 1600,
   dotSpacing: 24,
+  /**
+   * Nothing is placed left of this, so the desk toolbar (which floats over the desk's left edge)
+   * never covers an item's handle. On a grid line (dots sit at dotSpacing / 2 + n × dotSpacing).
+   */
+  toolbarGutter: 84,
   keyboardStep: 8,
   keyboardBigStep: 40,
+  /** Narrowest and widest a person can resize an item to, and the step for keyboard resizing. */
+  itemMinWidth: 160,
+  itemMaxWidth: 1200,
+  resizeStep: 24,
   /**
    * Stacking on the desk. Items use their own z (it grows as items are brought to the front);
    * a dragged item goes above them, and the desk's toolbar, assistant bar and notices above that.

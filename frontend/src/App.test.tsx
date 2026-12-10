@@ -95,7 +95,7 @@ describe('App', () => {
   it('shows folders as a tree that opens and closes where you click', async () => {
     const user = userEvent.setup();
     render(<App />);
-    const box = await screen.findByRole('article', { name: 'Folder: Research' });
+    const box = await screen.findByRole('article', { name: 'Folder: Research (Blue)' });
     const tree = within(box).getByRole('tree', { name: 'Contents of Research' });
 
     // Closed at first: only the top level shows.
@@ -117,7 +117,7 @@ describe('App', () => {
   it('adds into the selected folder, uploads, moves and deletes', async () => {
     const user = userEvent.setup();
     render(<App />);
-    const box = await screen.findByRole('article', { name: 'Folder: Research' });
+    const box = await screen.findByRole('article', { name: 'Folder: Research (Blue)' });
     const tree = within(box).getByRole('tree');
     const suppliers = () => within(tree).getByRole('treeitem', { name: /^Supplier quotes/ });
 
@@ -157,7 +157,7 @@ describe('App', () => {
   it('works the folder tree from the keyboard, including F2 to rename', async () => {
     const user = userEvent.setup();
     render(<App />);
-    const box = await screen.findByRole('article', { name: 'Folder: Research' });
+    const box = await screen.findByRole('article', { name: 'Folder: Research (Blue)' });
     const tree = within(box).getByRole('tree');
     const first = within(tree).getByRole('treeitem', { name: /^Competitors/ });
     expect(first).toHaveAttribute('tabindex', '0');
@@ -186,7 +186,7 @@ describe('App', () => {
   it('renames from the actions bar, even after clicking into the name box', async () => {
     const user = userEvent.setup();
     render(<App />);
-    const box = await screen.findByRole('article', { name: 'Folder: Research' });
+    const box = await screen.findByRole('article', { name: 'Folder: Research (Blue)' });
     const tree = within(box).getByRole('tree');
     await user.click(within(tree).getByText('Competitors'));
     await user.click(within(box).getByRole('button', { name: 'Rename' }));

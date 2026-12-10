@@ -33,6 +33,8 @@ class KindSpec:
     model: type[ItemModel]
     # Fields holding words a person wrote; this is what AI and MCP readers see (not colours, sizes or ids).
     text_fields: tuple[str, ...] = ()
+    # Facts the text leaves out (counts, states), added to what get_idea returns for each item.
+    details: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
 @dataclass(frozen=True)

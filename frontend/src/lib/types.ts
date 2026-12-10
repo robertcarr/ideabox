@@ -55,6 +55,8 @@ interface ItemBase {
   collapsed?: boolean;
   /** A color the person chose to group or highlight the item (outline and top bar). */
   accent?: ItemAccent;
+  /** A width the person chose by resizing, in px; without it the kind's own width is used. */
+  width?: number;
 }
 
 export type NoteItem = ItemBase & { kind: 'note'; title: string; html: string };

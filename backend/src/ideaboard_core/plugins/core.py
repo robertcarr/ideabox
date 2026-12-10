@@ -130,6 +130,7 @@ BASE_FIELDS = {
     "containerId",
     "collapsed",
     "accent",
+    "width",
 }
 
 _TAGS = re.compile(r"<[^>]+>")
@@ -171,6 +172,11 @@ def _item_details(item: dict[str, Any]) -> dict[str, Any]:
             ]
         }
     return {k: item[k] for k in ("done", "total", "at", "url") if k in item}
+
+
+def item_details(registry: Any, item: dict[str, Any]) -> dict[str, Any]:
+    spec = registry.kind(item.get("kind"))
+    return spec.details(item) if spec and spec.details else _item_details(item)
 
 
 class NoInput(BaseModel):
@@ -228,7 +234,7 @@ def _get_idea(ctx: ToolContext, args: IdeaInput) -> dict[str, Any]:
                 "pending": bool(i.get("pending")),
                 # The color the person grouped it with, if any (e.g. "red").
                 **({"color": i["accent"]} if i.get("accent") else {}),
-                **({"details": d} if (d := _item_details(i)) else {}),
+                **({"details": d} if (d := item_details(registry, i)) else {}),
             }
             for i in items
         ],

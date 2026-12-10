@@ -246,6 +246,7 @@ const collection: KindDefinition<'collection'> = {
   summary: (i) => i.title,
   toText: (i) => i.title,
   collapsible: false,
+  resizable: false,
   estimateHeight: () => 170,
   layoutOrder: 110,
   Body: CollectionBody,

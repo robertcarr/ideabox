@@ -1,11 +1,14 @@
 import '@testing-library/jest-dom/vitest';
 import 'fake-indexeddb/auto';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach } from 'vitest';
 import { setLatency } from '../lib/api';
 import { installPlugins } from '../plugins';
 
 installPlugins();
+
+// Whole-app tests render the full demo desk; under parallel load that can take longer than the default 1 s.
+configure({ asyncUtilTimeout: 10_000 });
 
 beforeEach(() => {
   localStorage.clear();

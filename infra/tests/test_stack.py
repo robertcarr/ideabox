@@ -192,9 +192,32 @@ def test_assistant_uses_the_configured_claude_model_and_outlasts_api_gateway():
     assert assistant["environment"]["variables"]["AI_MODEL"] == "anthropic.claude-sonnet-5-5"
     assert assistant["timeout"] > 30 >= api["timeout"]
     assert api["environment"]["variables"]["ASSISTANT_FUNCTION"] == "ideaboard-dev-assistant"
-    assert lambdas(synth())["ideaboard-dev-assistant"]["environment"]["variables"]["AI_MODEL"] == (
-        "anthropic.claude-haiku-5-5"
+    assert lambdas(synth())["ideaboard-dev-assistant"]["environment"]["variables"]["AI_MODEL"] == "us.amazon.ergo-1.0"
+
+
+def test_provider_switch_picks_matching_models_and_the_key_secret():
+    fns = lambdas(synth(ai_provider="anthropic"))
+    env = fns["ideaboard-dev-assistant"]["environment"]["variables"]
+    assert env["AI_PROVIDER"] == "anthropic"
+    assert (env["AI_MODEL"], env["AI_FALLBACK_MODEL"]) == ("claude-haiku-5-5", "claude-sonnet-5-5")
+    assert env["AI_API_KEY_SECRET"].startswith("arn:")
+    default_env = lambdas(synth())["ideaboard-dev-assistant"]["environment"]["variables"]
+    assert (default_env["AI_PROVIDER"], default_env["AI_MODEL"]) == ("bedrock-converse", "us.amazon.ergo-1.0")
+    bedrock_env = lambdas(synth(ai_provider="bedrock"))["ideaboard-dev-assistant"]["environment"]["variables"]
+    assert (bedrock_env["AI_MODEL"], bedrock_env["AI_FALLBACK_MODEL"]) == (
+        "anthropic.claude-haiku-5-5",
+        "anthropic.claude-sonnet-5-5",
     )
+    with pytest.raises(ValueError, match="aiProvider"):
+        synth(ai_provider="openai")
+
+
+def test_api_key_secret_is_encrypted_with_our_key_and_starts_empty():
+    resources = synth()
+    secret = one(resources, "aws:secretsmanager/secret:Secret")
+    assert secret["name"] == "ideaboard-dev/anthropic-api-key" and secret["kmsKeyId"].startswith("arn:")
+    # The value is put in by hand, never through Pulumi.
+    assert not of_type(resources, "aws:secretsmanager/secretVersion:SecretVersion")
 
 
 def test_only_the_assistant_can_call_bedrock_and_only_the_api_can_start_it():
@@ -202,11 +225,33 @@ def test_only_the_assistant_can_call_bedrock_and_only_the_api_can_start_it():
     assistant = [a for st in policy_of(resources, "assistant")["Statement"] for a in st["Action"]]
     api = [a for st in policy_of(resources, "api")["Statement"] for a in st["Action"]]
     assert "bedrock-mantle:CreateInference" in assistant and "lambda:InvokeFunction" not in assistant
-    assert "lambda:InvokeFunction" in api and not any(a.startswith("bedrock") for a in api)
+    assert "lambda:InvokeFunction" in api and not any(a.startswith(("bedrock", "secretsmanager")) for a in api)
+    assert "secretsmanager:GetSecretValue" in assistant
     bedrock = next(
         st for st in policy_of(resources, "assistant")["Statement"] if "bedrock-mantle:CreateInference" in st["Action"]
     )
     assert bedrock["Resource"] == f"arn:aws:bedrock-mantle:us-west-2:{DEV}:*"
+    # Converse: only the configured model, through its US inference profile.
+    converse = next(
+        st for st in policy_of(resources, "assistant")["Statement"] if st["Action"] == ["bedrock:InvokeModel"]
+    )
+    assert converse["Resource"] == [
+        "arn:aws:bedrock:*::foundation-model/amazon.ergo-1.0",
+        f"arn:aws:bedrock:us-west-2:{DEV}:inference-profile/us.amazon.ergo-1.0",
+    ]
+
+
+def test_converse_permissions_follow_the_model_id():
+    from ideaboard_infra.api import converse_resources
+
+    assert converse_resources("us-west-2", DEV, {"amazon.nova-lite-v1:0"}) == [
+        "arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-lite-v1:0"
+    ]
+    assert converse_resources("us-west-2", DEV, {"global.amazon.ergo-1.0"}) == [
+        "arn:aws:bedrock:*::foundation-model/amazon.ergo-1.0",
+        "arn:aws:bedrock:::foundation-model/amazon.ergo-1.0",
+        f"arn:aws:bedrock:us-west-2:{DEV}:inference-profile/global.amazon.ergo-1.0",
+    ]
 
 
 def test_lambda_roles_have_no_wildcard_resources():

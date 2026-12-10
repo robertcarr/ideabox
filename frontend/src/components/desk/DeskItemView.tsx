@@ -46,6 +46,7 @@ export function DeskItemView({ item, actions }: { item: DeskItem; actions: Actio
       collapsed={collapsed}
       onPickAccent={def ? (accent) => actions.updateItem(item.id, { accent }) : undefined}
       onToggleCollapsed={collapsible ? () => actions.updateItem(item.id, { collapsed: collapsed ? undefined : true }) : undefined}
+      onResize={def && def.resizable !== false ? (w) => actions.updateItem(item.id, { width: w }) : undefined}
       icon={def?.icon}
       title={def?.name}
       // Suggestions are reviewed with Keep/Discard first; analysis comes after.

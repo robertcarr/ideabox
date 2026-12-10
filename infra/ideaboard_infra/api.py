@@ -31,6 +31,8 @@ ROUTES: list[tuple[str, bool]] = [
     ("DELETE /ideas/{ideaId}/items/{itemId}", True),
     ("POST /ideas/{ideaId}/moves", True),
     ("POST /feedback", True),
+    ("GET /me/ai-profile", True),
+    ("PUT /me/ai-profile", True),
     ("POST /assistant/questions", True),
     ("GET /assistant/questions/{questionId}", True),
 ]
@@ -41,6 +43,7 @@ class Api:
     url: pulumi.Output[str]
     function: aws.lambda_.Function
     layer: aws.lambda_.LayerVersion
+    ai_api_key_secret: aws.secretsmanager.Secret
 
 
 def _artifact(path: str) -> pulumi.FileArchive:
@@ -93,7 +96,18 @@ def create_api(
         "POWERTOOLS_LOG_LEVEL": "INFO",
     }
 
-    # Answers questions with Claude on Amazon Bedrock; started by the API, never called directly.
+    # The key for Anthropic's API, when that is the provider. Created empty: the value is put in by
+    # hand (docs/DEPLOY.md) so it never passes through code, config or Pulumi state.
+    ai_api_key_secret = aws.secretsmanager.Secret(
+        f"{s.prefix}-anthropic-api-key",
+        name=f"{s.prefix}/anthropic-api-key",
+        description="API key for Anthropic's API (used when ideaboard:aiProvider is 'anthropic')",
+        kms_key_id=key.arn,
+        recovery_window_in_days=7,
+    )
+    model, fallback_model = s.models
+
+    # Answers questions with the configured model; started by the API, never called directly.
     assistant = _function(
         s,
         "assistant",
@@ -107,11 +121,20 @@ def create_api(
                 "Action": ["bedrock-mantle:CreateInference"],
                 "Resource": f"arn:aws:bedrock-mantle:{s.region}:{s.account_id}:*",
             },
+            {"Effect": "Allow", "Action": ["secretsmanager:GetSecretValue"], "Resource": ai_api_key_secret.arn},
+            # Bedrock's Converse API: only the configured models (and the regions their inference profile routes to).
+            {
+                "Effect": "Allow",
+                "Action": ["bedrock:InvokeModel"],
+                "Resource": converse_resources(s.region, s.account_id, {model, fallback_model}),
+            },
         ],
         env={
             **common_env,
-            "AI_MODEL": s.ai_model,
-            "AI_FALLBACK_MODEL": s.ai_fallback_model,
+            "AI_PROVIDER": s.ai_provider,
+            "AI_MODEL": model,
+            "AI_FALLBACK_MODEL": fallback_model,
+            "AI_API_KEY_SECRET": ai_api_key_secret.arn,
             "AI_REGION": s.region,
             "POWERTOOLS_SERVICE_NAME": "assistant",
         },
@@ -227,7 +250,28 @@ def create_api(
         source_arn=http.execution_arn.apply(lambda arn: f"{arn}/*/*"),
     )
 
-    return Api(url=http.api_endpoint, function=function, layer=layer)
+    return Api(url=http.api_endpoint, function=function, layer=layer, ai_api_key_secret=ai_api_key_secret)
+
+
+# Cross-region inference profile ids start with a geography, e.g. "us.amazon.ergo-1.0".
+_PROFILE_PREFIXES = ("us.", "eu.", "apac.", "jp.", "au.", "ca.", "global.")
+
+
+def converse_resources(region: str, account_id: str, models: set[str]) -> list[str]:
+    """What InvokeModel must allow for these model ids: an inference profile and the model it runs
+    in each region it routes to, or a model called directly in this region."""
+    resources: set[str] = set()
+    for m in models:
+        prefix = next((p for p in _PROFILE_PREFIXES if m.startswith(p)), None)
+        if prefix:
+            base = m[len(prefix) :]
+            resources.add(f"arn:aws:bedrock:{region}:{account_id}:inference-profile/{m}")
+            resources.add(f"arn:aws:bedrock:*::foundation-model/{base}")
+            if prefix == "global.":
+                resources.add(f"arn:aws:bedrock:::foundation-model/{base}")
+        else:
+            resources.add(f"arn:aws:bedrock:{region}::foundation-model/{m}")
+    return sorted(resources)
 
 
 def _function(

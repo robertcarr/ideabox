@@ -6,7 +6,7 @@
  */
 import type { ActivityRecord } from './activity';
 import * as local from './api';
-import type { FeedbackInput } from './api';
+import type { AiProfile, FeedbackInput } from './api';
 import type { DeskItem, DeskItemPatch, ID, Idea, IdeaPatch, NewDeskItem } from './types';
 
 export interface Dashboard {
@@ -30,12 +30,15 @@ export interface DataApi {
   deleteItem(ideaId: ID, id: ID): Promise<void>;
   dashboard(): Promise<Dashboard>;
   /**
-   * Asks the AI assistant (Claude) about the person's ideas. Absent without a backend: Home
-   * then answers with its built-in rules instead.
+   * Asks the AI assistant about the person's ideas, or about one desk item (`about`). Absent
+   * without a backend: Home and the item sparkle button then answer with built-in rules instead.
    */
-  askAssistant?: (question: string) => Promise<AssistantReply>;
+  askAssistant?: (question: string, about?: { ideaId: string; itemId: string }) => Promise<AssistantReply>;
   /** Sends product feedback (the feedback button). */
   sendFeedback(input: FeedbackInput): Promise<void>;
+  /** The person's own prompt for the AI coach: who they are, how they work, what they want. */
+  getAiProfile(): Promise<AiProfile>;
+  saveAiProfile(prompt: string): Promise<AiProfile>;
 }
 
 export interface AssistantReply {
@@ -60,4 +63,6 @@ export const localDataApi: DataApi = {
   deleteItem: local.deleteItem,
   dashboard: local.dashboard,
   sendFeedback: local.sendFeedback,
+  getAiProfile: local.getAiProfile,
+  saveAiProfile: local.saveAiProfile,
 };
