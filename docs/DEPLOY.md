@@ -86,9 +86,35 @@ Their style is code: `infra/ideaboard_infra/login_branding/`.
 - `cognito_default_settings.json` is Cognito's own full default style, read back with `aws cognito-idp describe-managed-login-branding-by-client --return-merged-resources`. Changes are overrides on it, and an override for a key it lacks fails the build, because Cognito silently ignores unknown keys.
 - Cognito rules: logos at most 4:1 wide, at most 2 MB per request. Changing the style replaces it (delete first), so the pages show Cognito's default look for a second or two during a deploy.
 
-## The AI assistant (Claude on Amazon Bedrock)
+## The AI assistant (Claude)
 
-- **Model access:** Anthropic models must be enabled once per AWS account, by the account owner: Bedrock console › Model access › Anthropic (a short use-case form). Until then questions end with "The assistant could not answer just now", and the assistant's log shows an access error.
-- **Model:** `ideaboard:aiModel` in `infra/Pulumi.<stage>.yaml` (default `anthropic.claude-haiku-5-5`), with `ideaboard:aiFallbackModel` (default `anthropic.claude-sonnet-5-5`) used when the model declines a request. `ideaboard:aiDailyQuestions` sets the per-person daily limit (default 50). Change them with `pulumi config set` and redeploy.
+The assistant reaches Claude through one of two providers, chosen with `ideaboard:aiProvider`:
+
+| Provider | `aiProvider` | Default models | Needs |
+|---|---|---|---|
+| Amazon Bedrock | `bedrock` (default) | `anthropic.claude-haiku-5-5`, fallback `anthropic.claude-sonnet-5-5` | Anthropic models enabled in Bedrock for the account (Bedrock console › Model access; AWS may review the account first) |
+| Anthropic's API | `anthropic` | `claude-haiku-5-5`, fallback `claude-sonnet-5-5` | An API key from the Anthropic Console, stored in Secrets Manager (below) |
+
+Switch, then deploy (`deploy.sh preview`, then `up`):
+
+```bash
+cd infra
+PULUMI_BACKEND_URL=s3://ideaboard-pulumi-state-476474658599 pulumi config set ideaboard:aiProvider anthropic --stack dev
+```
+
+**The Anthropic API key** lives only in the secret `ideaboard-dev/anthropic-api-key` (created empty by the stack, encrypted with the stage key, readable only by the assistant Lambda). Put it in yourself, so it never passes through code, chat, config or Pulumi state:
+
+```bash
+read -rs -p "Anthropic API key: " KEY && echo && \
+  AWS_PROFILE=ideabox-dev aws secretsmanager put-secret-value --region us-west-2 \
+    --secret-id ideaboard-dev/anthropic-api-key --secret-string "$KEY" && unset KEY
+```
+
+The assistant reads it when a Lambda instance starts; after replacing a key, the next new instance picks it up (or redeploy).
+
+- **Models:** `ideaboard:aiModel` and `ideaboard:aiFallbackModel` override the provider's defaults (use that provider's names). The fallback answers when the model declines a request.
+- **Daily limit:** `ideaboard:aiDailyQuestions` (default 50 per person).
+- **Leader prompt** (the coach persona every request starts from): `scripts/set_leader_prompt.sh show | set FILE | reset`. It is stored in the table and applies from the next question; no deploy. The default is in `backend/src/ideaboard_core/ai_prompts.py`.
+- **Personal prompts:** each person writes their own in *AI coach settings* (account menu, or *Personalize your coach* on Home). It is added after the leader prompt and the app's rules, and cannot override the rules.
 - **Cost:** every question's token use is logged by the `assistant` Lambda (`"Answered"` lines with `usage`) and stored with the question for 30 days.
-
+- **Troubleshooting:** `AWS_PROFILE=ideabox-dev aws logs tail /aws/lambda/ideaboard-dev-assistant --since 30m --region us-west-2`.

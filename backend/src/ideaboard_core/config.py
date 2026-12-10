@@ -7,8 +7,13 @@ from functools import lru_cache
 DEFAULT_APP_NAME = "Ideaboard"
 # Claude on Amazon Bedrock. The model is a setting: Haiku 5.5 for now; if it declines a
 # question (a safety refusal), the same request is retried once on the fallback model.
-DEFAULT_AI_MODEL = "anthropic.claude-haiku-5-5"
-DEFAULT_AI_FALLBACK_MODEL = "anthropic.claude-sonnet-5-5"
+# Model names differ by provider: Bedrock prefixes them with "anthropic.".
+DEFAULT_AI_PROVIDER = "bedrock"
+DEFAULT_AI_MODELS = {
+    "bedrock": ("anthropic.claude-haiku-5-5", "anthropic.claude-sonnet-5-5"),
+    "anthropic": ("claude-haiku-5-5", "claude-sonnet-5-5"),
+}
+DEFAULT_AI_MODEL, DEFAULT_AI_FALLBACK_MODEL = DEFAULT_AI_MODELS[DEFAULT_AI_PROVIDER]
 DEFAULT_AI_DAILY_QUESTIONS = 50
 
 
@@ -19,12 +24,15 @@ class Settings:
     allowed_origins: tuple[str, ...]
     # The public product name (renameable); internal identifiers keep the code name "ideaboard".
     app_name: str = DEFAULT_APP_NAME
+    ai_provider: str = DEFAULT_AI_PROVIDER
     ai_model: str = DEFAULT_AI_MODEL
     ai_fallback_model: str = DEFAULT_AI_FALLBACK_MODEL
     ai_region: str = "us-west-2"
     ai_daily_questions: int = DEFAULT_AI_DAILY_QUESTIONS
     # The Lambda that answers questions (the API starts it and returns at once).
     assistant_function: str = ""
+    # Secrets Manager secret holding the provider's API key (Anthropic's API only).
+    ai_api_key_secret: str = ""
 
     @property
     def is_prod(self) -> bool:
@@ -33,14 +41,19 @@ class Settings:
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
+    provider = os.environ.get("AI_PROVIDER", "").strip() or DEFAULT_AI_PROVIDER
+    if provider not in DEFAULT_AI_MODELS:
+        raise ValueError(f"Unknown AI_PROVIDER {provider!r}; use one of {sorted(DEFAULT_AI_MODELS)}.")
     origins = tuple(o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip())
     return Settings(
         stage=os.environ.get("STAGE", "local"),
         table_name=os.environ.get("TABLE_NAME", ""),
         allowed_origins=origins,
         app_name=os.environ.get("APP_NAME", "").strip() or DEFAULT_APP_NAME,
-        ai_model=os.environ.get("AI_MODEL", "").strip() or DEFAULT_AI_MODEL,
-        ai_fallback_model=os.environ.get("AI_FALLBACK_MODEL", "").strip() or DEFAULT_AI_FALLBACK_MODEL,
+        ai_provider=provider,
+        ai_model=os.environ.get("AI_MODEL", "").strip() or DEFAULT_AI_MODELS[provider][0],
+        ai_fallback_model=os.environ.get("AI_FALLBACK_MODEL", "").strip() or DEFAULT_AI_MODELS[provider][1],
+        ai_api_key_secret=os.environ.get("AI_API_KEY_SECRET", ""),
         ai_region=os.environ.get("AI_REGION", "").strip() or os.environ.get("AWS_REGION", "us-west-2"),
         ai_daily_questions=int(os.environ.get("AI_DAILY_QUESTIONS", "") or DEFAULT_AI_DAILY_QUESTIONS),
         assistant_function=os.environ.get("ASSISTANT_FUNCTION", ""),

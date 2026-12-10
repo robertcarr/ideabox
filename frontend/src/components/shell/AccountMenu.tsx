@@ -1,11 +1,13 @@
 import { Avatar, Divider, IconButton, ListItemText, Menu, MenuItem, Tooltip } from '@mui/material';
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
+import { AiCoachSettings } from './AiCoachSettings';
 
 /** The signed-in person's avatar, with their details and Sign out. Hidden when sign-in is not configured. */
 export function AccountMenu() {
   const { status, user, signOut } = useAuth();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [coachOpen, setCoachOpen] = useState(false);
   if (status !== 'signedIn' || !user) return null;
 
   return (
@@ -25,12 +27,21 @@ export function AccountMenu() {
         <MenuItem
           onClick={() => {
             setAnchor(null);
+            setCoachOpen(true);
+          }}
+        >
+          AI coach settings
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
             signOut();
           }}
         >
           Sign out
         </MenuItem>
       </Menu>
+      <AiCoachSettings open={coachOpen} onClose={() => setCoachOpen(false)} />
     </>
   );
 }

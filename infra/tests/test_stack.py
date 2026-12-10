@@ -197,12 +197,33 @@ def test_assistant_uses_the_configured_claude_model_and_outlasts_api_gateway():
     )
 
 
+def test_provider_switch_picks_matching_models_and_the_key_secret():
+    fns = lambdas(synth(ai_provider="anthropic"))
+    env = fns["ideaboard-dev-assistant"]["environment"]["variables"]
+    assert env["AI_PROVIDER"] == "anthropic"
+    assert (env["AI_MODEL"], env["AI_FALLBACK_MODEL"]) == ("claude-haiku-5-5", "claude-sonnet-5-5")
+    assert env["AI_API_KEY_SECRET"].startswith("arn:")
+    bedrock_env = lambdas(synth())["ideaboard-dev-assistant"]["environment"]["variables"]
+    assert (bedrock_env["AI_PROVIDER"], bedrock_env["AI_MODEL"]) == ("bedrock", "anthropic.claude-haiku-5-5")
+    with pytest.raises(ValueError, match="aiProvider"):
+        synth(ai_provider="openai")
+
+
+def test_api_key_secret_is_encrypted_with_our_key_and_starts_empty():
+    resources = synth()
+    secret = one(resources, "aws:secretsmanager/secret:Secret")
+    assert secret["name"] == "ideaboard-dev/anthropic-api-key" and secret["kmsKeyId"].startswith("arn:")
+    # The value is put in by hand, never through Pulumi.
+    assert not of_type(resources, "aws:secretsmanager/secretVersion:SecretVersion")
+
+
 def test_only_the_assistant_can_call_bedrock_and_only_the_api_can_start_it():
     resources = synth()
     assistant = [a for st in policy_of(resources, "assistant")["Statement"] for a in st["Action"]]
     api = [a for st in policy_of(resources, "api")["Statement"] for a in st["Action"]]
     assert "bedrock-mantle:CreateInference" in assistant and "lambda:InvokeFunction" not in assistant
-    assert "lambda:InvokeFunction" in api and not any(a.startswith("bedrock") for a in api)
+    assert "lambda:InvokeFunction" in api and not any(a.startswith(("bedrock", "secretsmanager")) for a in api)
+    assert "secretsmanager:GetSecretValue" in assistant
     bedrock = next(
         st for st in policy_of(resources, "assistant")["Statement"] if "bedrock-mantle:CreateInference" in st["Action"]
     )

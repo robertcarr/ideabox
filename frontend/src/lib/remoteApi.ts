@@ -6,6 +6,7 @@
  * overwriting someone else's change. Edits to one item are sent one at a time, in order,
  * so a fast typist never races their own previous save.
  */
+import type { AiProfile } from './api';
 import type { AssistantReply, DataApi, Dashboard } from './dataApi';
 import type { ApiClient } from './http';
 import type { DeskItem, ID, Idea } from './types';
@@ -92,6 +93,8 @@ export function createRemoteApi(request: ApiClient): DataApi {
       if (q.status === 'error' || !q.answer) throw new Error(q.error ?? 'The assistant could not answer just now. Please try again.');
       return q.answer;
     },
+    getAiProfile: async () => (await request<{ aiProfile: AiProfile }>('/me/ai-profile')).aiProfile,
+    saveAiProfile: async (prompt) => (await request<{ aiProfile: AiProfile }>('/me/ai-profile', json('PUT', { prompt }))).aiProfile,
     sendFeedback: async (input) => {
       await request('/feedback', json('POST', input));
     },

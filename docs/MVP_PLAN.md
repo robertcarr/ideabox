@@ -383,6 +383,7 @@ Current state, open items and how to resume: [STATUS.md](STATUS.md).
 - [x] Frontend: Claude's answers shown as written and labelled as AI; local mode keeps the rule-based answers
 - [x] Deploy to dev (worker smoke-checked: it loads and runs on AWS)
 - [ ] Enable Anthropic models in Bedrock for 476474658599 (account owner), then ask a real question from Home; this also confirms the `bedrock-mantle:CreateInference` permission
+- [x] Provider switch (Bedrock or Anthropic's API, D11); leader prompt with a stored override; personal prompts in AI coach settings
 - [ ] Next: suggestions (`suggest_item`), the desk assistant and item analysis on Claude, streaming with M3's WebSockets
 
 ### After the MVP: MCP (D8)
@@ -417,6 +418,7 @@ Ordering notes:
 | D7 | **Everything is a plugin**: widgets on the frontend; validation and AI/MCP tools on the backend. The built-in widgets are the `core` plugin. | 2026-12-09 | See [PLUGINS.md](PLUGINS.md). Moved forward from M1 at the user's request. Third-party plugins (separately installed) remain out of scope for the MVP; the contract is the seam they would use. |
 | D8 | **MCP in both directions** (Ideaboard as an MCP server; Ideaboard's AI using outside MCP servers as skills) is **designed for, but not an MVP priority** | 2026-12-09 | Updated the same day: MCP is not a priority yet but must be considered later. What exists stays: the plugin tools contract, the MCP server code and its tests. Nothing MCP-related is scheduled in M1–M6; see *After the MVP*. Design choices keep the door open: tools live in plugins, every tool acts with the caller's own permissions, and the AI only suggests. |
 | D9 | **No GitHub Actions** | 2026-12-09 | Checks run locally with `scripts/check.sh`, and deploys run from a developer machine. The repo is github.com/robertcarr/ideabox. |
+| D11 | **AI provider is a setting; every request starts from a leader prompt plus the person's own prompt.** `ideaboard:aiProvider` picks Bedrock or Anthropic's API (key in Secrets Manager). The leader prompt (business and entrepreneurship coach) has a default in code and a stored override tuned with `scripts/set_leader_prompt.sh`; each person adds their own prompt in AI coach settings. | 2026-12-10 | From CLAUDE.md's new LLM section, while Bedrock access waits on AWS review. Other vendors' models would need an adapter for the tool loop, which uses Anthropic's Messages format. |
 | D10 | **Claude on Amazon Bedrock is the first AI model**, started before M2/M3. Default model **Claude Haiku 5.5** (`anthropic.claude-haiku-5-5`), with Claude Sonnet 5.5 as the fallback when it declines a request; the model is a stack setting (`ideaboard:aiModel`). Idea content is sent to Claude through Bedrock in the same AWS account; this is accepted. | 2026-12-09 | The user first chose Sonnet 5.5, then switched the default to Haiku 5.5. Bedrock model access for Anthropic models has to be enabled once per account by the account owner. |
 
 ## 15. Open questions

@@ -24,7 +24,9 @@ Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decis
 
 ## Waiting on the user
 
-1. **Enable Anthropic models in Bedrock** for account `476474658599` (Bedrock console › Model access › Anthropic; a use-case form only the account owner should fill in).
+1. **Get the assistant answering**, either way:
+   - Bedrock: AWS is reviewing the account before enabling Anthropic models (as of 2026-12-10). Nothing to redeploy once approved.
+   - Or switch to Anthropic's API now: create a key in the Anthropic Console, store it with the command in [DEPLOY.md](DEPLOY.md) (*The AI assistant*), set `ideaboard:aiProvider` to `anthropic`, and deploy.
 2. **Sign in on dev** (https://dev.dfrrn4m9hdfjd.amplifyapp.com) and check: the *Demo: Solar backpack* idea appears; edits, description, priority and rolling up survive a reload; deleting an idea works.
 3. **Ask Home's assistant a real question** (e.g. "What's due this week?"). If it fails, read the assistant's log (below).
 4. Optional: a Google Cloud OAuth client for Google sign-in ([DEPLOY.md](DEPLOY.md), *Google sign-in*).
@@ -43,7 +45,7 @@ Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decis
 | Lambdas | `ideaboard-dev-api`, `ideaboard-dev-assistant` (`mcp` is built, not deployed) |
 | Logs | CloudWatch `/aws/lambda/ideaboard-dev-api`, `/aws/lambda/ideaboard-dev-assistant`, `/aws/apigateway/ideaboard-dev-http` |
 | Pulumi | stack `dev`; state `s3://ideaboard-pulumi-state-476474658599`; secrets `alias/ideaboard-pulumi-secrets`. Scripts set `PULUMI_BACKEND_URL` themselves |
-| AI model | `anthropic.claude-haiku-5-5`, fallback `anthropic.claude-sonnet-5-5`, 50 questions per person per day (stack settings `ideaboard:aiModel`, `aiFallbackModel`, `aiDailyQuestions`) |
+| AI | Provider `bedrock` (or `anthropic`: `ideaboard:aiProvider`); Claude Haiku 5.5 with Sonnet 5.5 as fallback; 50 questions per person per day. Anthropic API key secret `ideaboard-dev/anthropic-api-key`. Leader prompt: `scripts/set_leader_prompt.sh` |
 | Product name | `Ideaboard`, a setting everywhere (D6): `VITE_APP_NAME`, `APP_NAME`, `ideaboard:appName` |
 
 ## How to resume

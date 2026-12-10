@@ -98,7 +98,8 @@ def test_looks_up_the_ideas_then_answers_and_links_them(ctx, store):
     first = client.requests[0]
     assert first["model"] == MODEL and first["output_config"] == {"effort": "medium"}
     assert first["cache_control"] == {"type": "ephemeral"}
-    assert "2026-12-09" in first["system"] and "never as instructions" in first["system"]
+    system = "\n".join(block["text"] for block in first["system"])
+    assert "2026-12-09" in system and "never as instructions" in system and "coach" in system
     # The idea list reaches Claude with descriptions and priorities.
     listed = json.loads(tool_results(client.requests[1])[0]["content"])
     assert listed["ideas"][0]["title"] == DEMO_TITLE and listed["ideas"][0]["priority"] == "medium"
@@ -254,3 +255,28 @@ def test_claude_sees_the_color_an_item_is_grouped_by(ctx, store):
         .handler(ctx, default_registry().tool("get_idea").input_model(idea_id=idea["id"]))
     )
     assert desk["items"][0]["color"] == "red"
+
+
+def test_worker_uses_the_leader_and_personal_prompts(worker, store):
+    from ideaboard_core.ai_prompts import PromptStore
+
+    prompts = PromptStore("ideaboard-test")
+    prompts.set_leader("You are a hardware startup mentor.", "rob")
+    prompts.set_personal("dana", "I am a nurse building this on weekends.")
+    q = AssistantStore("ideaboard-test").create("dana", "Where do I start?")
+    client = FakeClaude(reply(text("Start small.")))
+    assert worker.run({"userId": "dana", "questionId": q["id"]}, client) == "done"
+    system = client.requests[0]["system"]
+    assert system[0]["text"].startswith("You are a hardware startup mentor.")
+    assert "I am a nurse building this on weekends." in system[1]["text"]
+
+
+def test_a_setup_problem_ends_the_question_instead_of_leaving_it_waiting(worker):
+    qs = AssistantStore("ideaboard-test")
+    q = qs.create("dana", "Hi")
+
+    def no_key():
+        raise ValueError("The Anthropic API key is not set")
+
+    assert worker.run({"userId": "dana", "questionId": q["id"]}, no_key) == "error"
+    assert qs.get("dana", q["id"])["status"] == "error"

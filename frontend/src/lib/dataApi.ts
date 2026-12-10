@@ -6,7 +6,7 @@
  */
 import type { ActivityRecord } from './activity';
 import * as local from './api';
-import type { FeedbackInput } from './api';
+import type { AiProfile, FeedbackInput } from './api';
 import type { DeskItem, DeskItemPatch, ID, Idea, IdeaPatch, NewDeskItem } from './types';
 
 export interface Dashboard {
@@ -36,6 +36,9 @@ export interface DataApi {
   askAssistant?: (question: string) => Promise<AssistantReply>;
   /** Sends product feedback (the feedback button). */
   sendFeedback(input: FeedbackInput): Promise<void>;
+  /** The person's own prompt for the AI coach: who they are, how they work, what they want. */
+  getAiProfile(): Promise<AiProfile>;
+  saveAiProfile(prompt: string): Promise<AiProfile>;
 }
 
 export interface AssistantReply {
@@ -60,4 +63,6 @@ export const localDataApi: DataApi = {
   deleteItem: local.deleteItem,
   dashboard: local.dashboard,
   sendFeedback: local.sendFeedback,
+  getAiProfile: local.getAiProfile,
+  saveAiProfile: local.saveAiProfile,
 };
