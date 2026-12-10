@@ -1,6 +1,7 @@
 /** The public homepage. */
 import { ThemeProvider } from '@mui/material';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthGate, AuthProvider } from './components/auth/AuthProvider';
 import { theme } from './theme/theme';
@@ -34,6 +35,7 @@ describe('homepage', () => {
     expect(h2s).toEqual([
       'Everything about an idea, in one place',
       'From spark to plan in three steps',
+      'Simple pricing',
       'Your next big idea deserves a better home than a notes app.',
     ]);
   });
@@ -57,6 +59,27 @@ describe('homepage', () => {
     renderAt('/welcome');
     const hero = screen.getByRole('region', { name: /Every big idea starts on a messy desk/ });
     expect(within(hero).getByText('Built by dreamers, for dreamers.')).toBeInTheDocument();
+  });
+
+  it('shows Free and Pro with monthly or yearly prices, and the trial', async () => {
+    const user = userEvent.setup();
+    renderAt('/welcome');
+    const pricing = screen.getByRole('region', { name: 'Simple pricing' });
+    expect(screen.getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '#pricing');
+    const plans = within(pricing).getAllByRole('listitem').filter((li) => li.getAttribute('aria-labelledby'));
+    expect(plans.map((p) => within(p).getByRole('heading').textContent)).toEqual(['Free', 'Pro']);
+    const [free, pro] = plans;
+    expect(within(free).getByText('US$0')).toBeInTheDocument();
+    expect(within(free).getByRole('list', { name: 'What Free includes' })).toHaveTextContent('30 AI coach questions a month (up to 5 a day)');
+    expect(within(pro).getByText('7-day free trial')).toBeInTheDocument();
+    expect(within(pro).getByText('US$12')).toBeInTheDocument();
+    expect(within(pro).getByRole('list', { name: 'What Pro includes' })).toHaveTextContent('600 AI coach questions a month (up to 50 a day)');
+
+    await user.click(within(pricing).getByRole('button', { name: /Yearly/ }));
+    expect(within(pro).getByText('US$120')).toBeInTheDocument();
+    expect(within(pro).getByText("That's US$10 a month, billed yearly.")).toBeInTheDocument();
+    // Without sign-in configured, both lead into the app.
+    expect(within(pricing).getAllByRole('link', { name: 'Open the app' })).toHaveLength(2);
   });
 
   it('states the trial terms', () => {
