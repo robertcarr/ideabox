@@ -53,6 +53,12 @@ describe('homepage', () => {
     expect(art.firstElementChild).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it('says who it is made by and for, near the top', () => {
+    renderAt('/welcome');
+    const hero = screen.getByRole('region', { name: /Every big idea starts on a messy desk/ });
+    expect(within(hero).getByText('Built by dreamers, for dreamers.')).toBeInTheDocument();
+  });
+
   it('states the trial terms', () => {
     renderAt('/welcome');
     expect(screen.getAllByText('No credit card needed. Monthly or yearly plans after your trial. Cancel anytime.')).toHaveLength(2);

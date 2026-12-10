@@ -46,6 +46,18 @@ export const ideaColors = {
   pink: '#E86A92',
 } as const;
 
+/**
+ * How close an idea is to its target date (src/lib/timeline.ts). Text is at least 5:1 on its chip and
+ * on white; bars at least 3:1 on the track (desk). Each state also has an icon and a word, never color alone.
+ */
+export const targetStatus = {
+  onTrack: { label: 'On track', text: '#1E6B43', chip: '#DFF1E6', bar: '#2E8B57' },
+  gettingClose: { label: 'Getting close', text: '#7A5200', chip: '#FBEFCF', bar: '#A87400' },
+  dueSoon: { label: 'Due soon', text: '#A3400F', chip: '#FBE3D5', bar: '#C8511A' },
+  overdue: { label: 'Overdue', text: '#B3261E', chip: '#F8DEDC', bar: '#B3261E' },
+} as const;
+export type TargetStatus = keyof typeof targetStatus;
+
 export const fonts = {
   body: '"DM Sans", system-ui, sans-serif',
   handwriting: '"Caveat", cursive',

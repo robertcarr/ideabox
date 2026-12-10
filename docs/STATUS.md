@@ -1,6 +1,6 @@
 # Status: where things stand and how to pick up
 
-Last updated: **2026-12-10**. Deployed to dev from branch `feature/sketch` (AI provider switch, coach prompts, Sketch, grid snap, Ergo); not yet merged to `main`.
+Last updated: **2026-12-10**, at `cd24c77` on `main` (pushed to github.com/robertcarr/ideabox; deployed to dev as `7de2e8b`, same code).
 Update this page whenever a milestone moves or something is deployed.
 
 ## In one paragraph
@@ -13,7 +13,7 @@ The deployed assistant has answered a test question with Ergo (2026-12-10). Nobo
 
 | Milestone | State |
 |---|---|
-| M0 Foundations | Deployed. Open: Google sign-in (needs a Google Cloud OAuth client) |
+| M0 Foundations | Deployed, Google sign-in included (2026-12-10; consent screen in Testing, so only listed test users can use it) |
 | M1 Ideas and desk on the server | Deployed. Open: a signed-in check on dev; e2e for dragging images into and out of file folders |
 | M2 Files, images, links | Not started. Folder files still live in the browser (IndexedDB); images are stored inside items (350 KB cap per item) |
 | M3 Accounts, sharing, live updates | Not started |
@@ -27,7 +27,7 @@ Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decis
 1. **Claude, when wanted:** the assistant runs on Amazon Ergo for now (D12). AWS is reviewing the account before enabling Anthropic models on Bedrock (as of 2026-12-10); once approved, set `ideaboard:aiProvider` to `bedrock` and deploy. Or use Anthropic's API (key command in [DEPLOY.md](DEPLOY.md), *The AI assistant*).
 2. **Sign in on dev** (https://dev.dfrrn4m9hdfjd.amplifyapp.com) and check: the *Demo: Solar backpack* idea appears; edits, description, priority and rolling up survive a reload; deleting an idea works.
 3. **Ask Home's assistant a real question** (e.g. "What's due this week?"). If it fails, read the assistant's log (below).
-4. Optional: a Google Cloud OAuth client for Google sign-in ([DEPLOY.md](DEPLOY.md), *Google sign-in*).
+4. Try **Continue with Google** on dev with an account listed as a test user in the Google consent screen ([DEPLOY.md](DEPLOY.md), *Google sign-in*).
 
 ## Environment
 
@@ -106,6 +106,7 @@ People send feedback with the round button at the bottom right (rating, topic, n
 | Adding widgets and AI tools (plugins), MCP | [PLUGINS.md](PLUGINS.md) |
 | Other design directions | [POSSIBILITIES.md](POSSIBILITIES.md) |
 | Running costs, pricing, profitability (estimate, 2026-12-10) | [COSTS_AND_PRICING.md](COSTS_AND_PRICING.md) |
+| Agent tasks: the assistant doing things (proposal) | [AGENTS.md](AGENTS.md) |
 | Frontend | `frontend/README.md`; data layer `src/lib/dataApi.ts` (local) and `src/lib/remoteApi.ts` (API) |
 | Backend | `backend/src/ideaboard_core/`: `desk_store.py` (data), `items.py` (validation), `assistant.py` (Claude loop), `assistant_store.py`, `onboarding.py` (demo idea), `plugins/`; Lambdas in `backend/functions/` |
 | Infrastructure | `infra/ideaboard_infra/` (Pulumi, Python); routes in `api.py` |

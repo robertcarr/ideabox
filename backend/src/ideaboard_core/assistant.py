@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from .ai_prompts import system_blocks
 from .plugins import Registry
-from .plugins.base import ToolContext, ToolSpec
+from .plugins.base import ToolContext, ToolSpec, ToolUnavailable
 from .repository import NotFound, RepositoryUnavailable
 
 log = logging.getLogger(__name__)
@@ -29,6 +29,8 @@ MAX_ROUNDS = 6
 MAX_TOKENS = 16000
 EFFORT = "medium"
 MAX_TOOL_RESULT_CHARS = 60_000
+# Suggestions one question may add, so a confused model cannot flood a desk.
+MAX_SUGGESTIONS = 5
 
 
 @dataclass
@@ -36,6 +38,8 @@ class Answer:
     text: str
     idea_ids: list[str]
     usage: dict[str, Any] = field(default_factory=dict)
+    # Items added to desks as suggestions: {"ideaId", "itemId", "kind"}.
+    suggested: list[dict[str, str]] = field(default_factory=list)
 
 
 def tool_definitions(registry: Registry, access: tuple[str, ...] = ("read",)) -> list[dict[str, Any]]:
@@ -54,6 +58,8 @@ def _run_tool(spec: ToolSpec | None, ctx: ToolContext, args: dict[str, Any]) -> 
         return "Unknown tool.", True
     try:
         result = spec.handler(ctx, spec.input_model.model_validate(args))
+    except ToolUnavailable as err:
+        return str(err), True
     except ValidationError as err:
         return f"Invalid arguments: {err.errors(include_url=False)[0].get('msg', 'not valid')}.", True
     except NotFound:
@@ -95,16 +101,20 @@ def answer_question(
     today: str,
     leader: str | None = None,
     personal: str | None = None,
+    access: tuple[str, ...] = ("read",),
 ) -> Answer:
-    """Runs the tool loop for one question. `client` is an Anthropic client (Bedrock in production)."""
-    tools = tool_definitions(registry)
+    """Runs the tool loop for one question. `client` speaks Anthropic's Messages format (assistant
+    providers: make_client). `access` picks the tools: "read", plus "suggest" to let the model add
+    pending items to desks (never direct changes, decision D3)."""
+    tools = tool_definitions(registry, access)
     specs = {t.name: t for t in registry.tools}
     allowed = {t["name"] for t in tools}
     # Leader prompt (or its default) and the app's rules first, the person's own prompt last.
-    system = system_blocks(ctx.app_name, today, leader=leader, personal=personal)
+    system = system_blocks(ctx.app_name, today, leader=leader, personal=personal, can_suggest="suggest" in access)
     messages: list[dict[str, Any]] = [{"role": "user", "content": question}]
     usage: dict[str, int] = {}
     titles: dict[str, str] = {}  # ideas the tools showed, for linking the answer to them
+    suggested: list[dict[str, str]] = []
     response = None
 
     for round_no in range(1, MAX_ROUNDS + 1):
@@ -136,9 +146,15 @@ def answer_question(
         results: list[dict[str, Any]] = []
         for call in calls:
             spec = specs.get(call.name) if call.name in allowed else None
-            text, is_error = _run_tool(spec, ctx, call.input if isinstance(call.input, dict) else {})
+            args = call.input if isinstance(call.input, dict) else {}
+            if spec is not None and spec.access == "suggest" and len(suggested) >= MAX_SUGGESTIONS:
+                text, is_error = f"You have added {MAX_SUGGESTIONS} suggestions already; answer now.", True
+            else:
+                text, is_error = _run_tool(spec, ctx, args)
             if not is_error:
                 _remember_titles(call.name, text, titles)
+                if spec is not None and spec.access == "suggest":
+                    _remember_suggestion(text, args, suggested)
             results.append({"type": "tool_result", "tool_use_id": call.id, "content": text, "is_error": is_error})
         if round_no == MAX_ROUNDS - 1:
             # One round left: ask for the answer now rather than more lookups.
@@ -150,12 +166,28 @@ def answer_question(
     assert response is not None
     text = "\n".join(b.text for b in response.content if b.type == "text").strip()
     if not text:
-        text = "I couldn't finish an answer to that. Try asking about one idea at a time."
+        text = (
+            "I added that to your desk as a suggestion."
+            if suggested
+            else "I couldn't finish an answer to that. Try asking about one idea at a time."
+        )
+    # Ideas named in the answer, then any that got suggestions, so each has an "Open" link.
+    idea_ids = _ideas_named(text, titles)
+    idea_ids += [i for i in dict.fromkeys(s["ideaId"] for s in suggested) if i not in idea_ids]
     return Answer(
         text,
-        _ideas_named(text, titles),
+        idea_ids,
         {**usage, "rounds": round_no, "model": response.model, "stop": response.stop_reason},
+        suggested,
     )
+
+
+def _remember_suggestion(result: str, args: dict[str, Any], suggested: list[dict[str, str]]) -> None:
+    try:
+        made = json.loads(result)["suggested"]
+    except (ValueError, KeyError, TypeError):
+        return
+    suggested.append({"ideaId": str(args.get("idea_id", "")), "itemId": str(made["id"]), "kind": str(made["kind"])})
 
 
 def _remember_titles(tool: str, result: str, titles: dict[str, str]) -> None:

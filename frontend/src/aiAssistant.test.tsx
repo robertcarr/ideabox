@@ -75,6 +75,20 @@ describe('Home with the AI assistant', () => {
     expect(opened).toEqual(['idea-solar']);
   });
 
+  it('says what it added to a desk as a suggestion, and where', async () => {
+    const user = userEvent.setup();
+    const opened: string[] = [];
+    renderHome(
+      async () => ({ text: 'I added a note with 3 competitors.', ideaIds: ['idea-solar'], suggested: [{ ideaId: 'idea-solar', itemId: 'n9', kind: 'note' }] }),
+      (id: string) => void opened.push(id),
+    );
+    const panel = await screen.findByRole('region', { name: 'Ask about your ideas' });
+    await user.type(within(panel).getByLabelText('Your question'), 'Find 3 competitors for my backpack{Enter}');
+    expect(await within(panel).findByText(/Added 1 suggestion to Solar backpack\. Open the idea to keep or discard it\./)).toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: 'Open Solar backpack' }));
+    expect(opened).toEqual(['idea-solar']);
+  });
+
   it('shows why a question was refused, such as the daily limit', async () => {
     const user = userEvent.setup();
     renderHome(async () => {

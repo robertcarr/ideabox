@@ -38,7 +38,7 @@ def default_leader_prompt(app_name: str) -> str:
     )
 
 
-def _rules(app_name: str, today: str) -> str:
+def _rules(app_name: str, today: str, can_suggest: bool = False) -> str:
     return "\n\n".join(
         [
             f"About the app: {app_name} is where the person collects and works on their ideas. Each idea has a "
@@ -54,19 +54,36 @@ def _rules(app_name: str, today: str) -> str:
             "- Plain text only: no headings, bold, tables or code blocks.\n"
             "- Name ideas by their exact titles, so the app can link to them.\n"
             "- When it helps, end with one concrete next step the person could take today.\n"
-            "- If the desks do not hold the answer, say so plainly and suggest what the person could add.\n"
-            "- You can only read for now. If asked to change something, say that you will be able to suggest "
-            "changes soon, and describe what you would add.",
+            "- If the desks do not hold the answer, say so plainly and suggest what the person could add.",
+            _can_suggest_rule if can_suggest else _read_only_rule,
         ]
     )
 
 
-def system_blocks(app_name: str, today: str, *, leader: str | None, personal: str | None) -> list[dict[str, Any]]:
+_can_suggest_rule = (
+    "Adding things: when the person asks you to make, add, draft or create something (a note, to-dos, a "
+    "sticky note), or it would clearly help, add it with suggest_item to the right idea's desk. It arrives as "
+    "a suggestion the person keeps or discards. Add only what was asked for, at most a few items, and in your "
+    "answer say briefly what you added and to which idea. You cannot change, move or delete existing items: "
+    "if asked to, describe the change instead. Item formats: a note is {kind: note, title, html} with simple "
+    "HTML (<p>, <ul><li>), to-dos are {kind: todos, title, todos: [{id, text, done: false}]}, a sticky note "
+    "is {kind: sticky, text, color: yellow}; list_item_kinds has the rest."
+)
+_read_only_rule = (
+    "You can only read here. If asked to change or add something, describe what you would add; "
+    "the person can pin your answer to the desk."
+)
+
+
+def system_blocks(
+    app_name: str, today: str, *, leader: str | None, personal: str | None, can_suggest: bool = False
+) -> list[dict[str, Any]]:
     """The system prompt as content blocks: the shared part first (cacheable), the person's own part last."""
+    leader_text = (leader or "").strip() or default_leader_prompt(app_name)
     blocks = [
         {
             "type": "text",
-            "text": f"{(leader or '').strip() or default_leader_prompt(app_name)}\n\n{_rules(app_name, today)}",
+            "text": f"{leader_text}\n\n{_rules(app_name, today, can_suggest)}",
         }
     ]
     if personal and personal.strip():

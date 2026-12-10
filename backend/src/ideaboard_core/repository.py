@@ -16,6 +16,9 @@ class IdeaRecord:
     tags: list[str] = field(default_factory=list)
     description: str = ""
     priority: str | None = None
+    created_at: str = ""
+    # When the person aims to finish the idea (YYYY-MM-DD), if they set one.
+    target_date: str | None = None
 
 
 class NotFound(Exception):

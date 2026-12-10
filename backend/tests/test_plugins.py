@@ -8,7 +8,7 @@ from ideaboard_core.plugins.proscons import ProsCons
 
 def test_default_registry_has_every_built_in_kind_and_the_bundled_plugins():
     reg = default_registry()
-    assert [p.id for p in reg.plugins] == ["core", "ideaboard.proscons", "ideaboard.sketch"]
+    assert [p.id for p in reg.plugins] == ["core", "ideaboard.proscons", "ideaboard.sketch", "ideaboard.research"]
     assert reg.kinds == sorted(
         [
             "note",
@@ -26,7 +26,14 @@ def test_default_registry_has_every_built_in_kind_and_the_bundled_plugins():
             "sketch",
         ]
     )
-    assert [t.name for t in reg.tools] == ["list_ideas", "get_idea", "list_item_kinds", "suggest_item"]
+    assert [t.name for t in reg.tools] == [
+        "list_ideas",
+        "get_idea",
+        "list_item_kinds",
+        "suggest_item",
+        "web_search",
+        "read_web_page",
+    ]
 
 
 def test_validates_content_and_ignores_platform_fields():

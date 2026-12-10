@@ -205,6 +205,8 @@ def _list_ideas(ctx: ToolContext, _: NoInput) -> dict[str, Any]:
                 "tags": i.tags,
                 "description": i.description,
                 "priority": i.priority,
+                "started": i.created_at[:10],
+                **({"targetDate": i.target_date} if i.target_date else {}),
                 "itemCount": len(ctx.repo.list_items(ctx.principal.user_id, i.id)),
             }
             for i in ideas
@@ -225,6 +227,8 @@ def _get_idea(ctx: ToolContext, args: IdeaInput) -> dict[str, Any]:
             "tags": idea.tags,
             "description": idea.description,
             "priority": idea.priority,
+            "started": idea.created_at[:10],
+            **({"targetDate": idea.target_date} if idea.target_date else {}),
         },
         "items": [
             {
@@ -248,15 +252,29 @@ def _list_item_kinds(ctx: ToolContext, _: NoInput) -> dict[str, Any]:
     return {"kinds": {k: registry._kinds[k].model.model_json_schema() for k in registry.kinds}}  # noqa: SLF001
 
 
+# Where suggestions land: right of the desk toolbar (frontend tokens: desk.toolbarGutter), near the top.
+SUGGESTION_SPOT = (108, 36)
+
+
 def _suggest_item(ctx: ToolContext, args: SuggestInput) -> dict[str, Any]:
     from .registry import default_registry
 
     content = {k: v for k, v in args.item.items() if k not in BASE_FIELDS}
     model = default_registry().validate_item(content)
+    # Near the top left, where the desk opens, each new suggestion a little below and right of the last.
+    waiting = sum(1 for i in ctx.repo.list_items(ctx.principal.user_id, args.idea_id) if i.get("pending"))
+    step = 36 * (waiting % 8)
     stored = ctx.repo.add_item(
         ctx.principal.user_id,
         args.idea_id,
-        {**model.model_dump(mode="json"), "pending": True, "createdBy": "assistant", "reason": args.reason},
+        {
+            **model.model_dump(mode="json"),
+            "pending": True,
+            "createdBy": "assistant",
+            "reason": args.reason,
+            "x": SUGGESTION_SPOT[0] + step,
+            "y": SUGGESTION_SPOT[1] + step,
+        },
     )
     return {
         "suggested": {"id": stored["id"], "kind": stored["kind"]},

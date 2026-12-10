@@ -37,6 +37,11 @@ class KindSpec:
     details: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
+class ToolUnavailable(Exception):
+    """A tool that exists but cannot run here (e.g. web search before a search service is set up).
+    The message goes back to the model as a tool error, so it can tell the person."""
+
+
 @dataclass(frozen=True)
 class ToolContext:
     principal: Principal

@@ -61,7 +61,7 @@ def test_notifications_get_no_response_and_ping_works(server):
 
 def test_lists_plugin_tools_with_schemas_and_safety_hints(server):
     tools = {t["name"]: t for t in rpc(server, "tools/list")["result"]["tools"]}
-    assert set(tools) == {"list_ideas", "get_idea", "list_item_kinds", "suggest_item"}
+    assert set(tools) == {"list_ideas", "get_idea", "list_item_kinds", "suggest_item", "web_search", "read_web_page"}
     assert tools["get_idea"]["inputSchema"]["required"] == ["idea_id"]
     assert tools["get_idea"]["annotations"]["readOnlyHint"] is True
     assert tools["suggest_item"]["annotations"] == {

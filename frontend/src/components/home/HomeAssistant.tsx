@@ -114,6 +114,12 @@ export function HomeAssistant({ data, featuredIdea, onOpenIdea }: Props) {
                       </Box>
                     ),
                   )}
+                  {(assistant.answer.suggested?.length ?? 0) > 0 && (
+                    <Alert severity="info" variant="outlined">
+                      {suggestedText(assistant.answer.suggested!, titles)} Open the idea to keep or discard{' '}
+                      {assistant.answer.suggested!.length === 1 ? 'it' : 'them'}.
+                    </Alert>
+                  )}
                   <Typography variant="caption" color="text.secondary">
                     Answered by AI from what is on your desks. Check anything important.
                   </Typography>
@@ -143,4 +149,12 @@ export function HomeAssistant({ data, featuredIdea, onOpenIdea }: Props) {
       </Stack>
     </Paper>
   );
+}
+
+/** "Added 2 suggestions to Jam shop." (or "to 2 ideas"). */
+function suggestedText(suggested: { ideaId: string }[], titles: Map<string, string>): string {
+  const n = suggested.length;
+  const ideas = Array.from(new Set(suggested.map((s) => s.ideaId)));
+  const where = ideas.length === 1 ? (titles.get(ideas[0]) ?? 'an idea') : `${ideas.length} ideas`;
+  return `Added ${n} suggestion${n === 1 ? '' : 's'} to ${where}.`;
 }

@@ -49,16 +49,34 @@ The scripts set `PULUMI_BACKEND_URL` only for their own process, so a `pulumi lo
 
 ## Google sign-in
 
-1. In Google Cloud Console, create an OAuth client (type *Web application*).
-2. Add this authorized redirect URI: `https://<authDomain>/oauth2/idpresponse`, where `authDomain` comes from `pulumi stack output authDomain`.
-3. Configure it on the stack and deploy:
-   ```bash
-   cd infra
-   export PULUMI_BACKEND_URL="s3://ideaboard-pulumi-state-476474658599?region=us-west-2"
-   pulumi config set ideaboard:googleClientId <client-id> --stack dev
-   pulumi config set --secret ideaboard:googleClientSecret <client-secret> --stack dev
-   cd .. && scripts/deploy.sh up
-   ```
+**Enabled on dev since 2026-12-10**: Google Cloud project `ideabox-517316`, OAuth client `202310758758-svvn8q4q70nidq69qvdgmoasplcj0ugo.apps.googleusercontent.com`, consent screen in *Testing* (only listed test users can sign in with Google until it is published).
+
+Google signs people in and returns them to Cognito, so Google only knows the Cognito domain (`authDomain`, from `pulumi stack output authDomain`):
+
+| Google Cloud Console field | Value (dev) |
+|---|---|
+| Client type | Web application |
+| Authorized JavaScript origin | `https://ideaboard-dev-658599.auth.us-west-2.amazoncognito.com` |
+| Authorized redirect URI | `https://ideaboard-dev-658599.auth.us-west-2.amazoncognito.com/oauth2/idpresponse` (exact: https, no trailing slash) |
+| Scopes | `openid`, `userinfo.email`, `userinfo.profile` (non-sensitive) |
+| Authorized domain | `amazoncognito.com` |
+
+Cognito maps Google's email, name, picture (the avatar) and id (`infra/ideaboard_infra/auth.py`). The app's own callback addresses are registered with Cognito, not Google.
+
+To configure a stack, give it the client ID, and the secret without it passing through a terminal history or chat (Pulumi prompts, or reads stdin), then deploy:
+
+```bash
+source scripts/lib/aws_guard.sh && source scripts/lib/pulumi_env.sh && require_account dev && use_ideaboard_pulumi_backend
+cd infra
+pulumi config set ideaboard:googleClientId <client-id> --stack dev
+pulumi config set --secret ideaboard:googleClientSecret --stack dev     # prompts, hidden
+# or from Google's downloaded JSON:
+#   python3 -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1]))["web"]["client_secret"])' FILE \
+#     | pulumi config set --secret ideaboard:googleClientSecret --stack dev
+cd .. && scripts/deploy.sh preview && scripts/deploy.sh up
+```
+
+The secret is stored in `infra/Pulumi.dev.yaml` only as KMS-encrypted ciphertext (`alias/ideaboard-pulumi-secrets`). **Production** has its own Cognito domain, so it needs its own redirect URI (or its own client); publishing the consent screen out of *Testing* needs a privacy policy, terms, and ideally a custom auth domain.
 
 ## Making someone a platform admin
 
