@@ -79,6 +79,10 @@ AWS_PROFILE=ideabox-dev aws logs tail /aws/lambda/ideaboard-dev-assistant --sinc
 - **Bundle size** is about 1.3 MB (not code-split yet).
 - **The Amplify preview diff** (custom headers) shows on every deploy and is cosmetic.
 
+## Product feedback
+
+People send feedback with the round button at the bottom right (rating, topic, note). It is stored in the table under `FEEDBACK#<YYYY-MM>` (newest last), with the sender's user id, the page (home or idea) and the app version. Until the admin area exists (M6), read a month with `FeedbackStore(table).list_month("2026-12")` (`backend/src/ideaboard_core/feedback_store.py`) or a DynamoDB query on that partition. Locally (no backend) it is kept in the browser under `ideaboard:v1:feedback`.
+
 ## Next steps, in order
 
 1. Finish the M1 and M4 checks above with the user.
