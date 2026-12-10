@@ -43,13 +43,6 @@ export function SheetBody({ item, onChange }: { item: SheetItem; onChange: OnIte
 
   return (
     <Stack spacing={1}>
-      <InputBase
-        value={item.title}
-        onChange={(e) => onChange({ title: e.target.value }, { debounce: true })}
-        placeholder="Untitled sheet"
-        slotProps={{ input: { 'aria-label': 'Sheet title' } }}
-        sx={{ typography: 'h3', width: '100%', '& input': { p: 0 } }}
-      />
       <Box sx={{ overflowX: 'auto' }}>
         <Box component="table" ref={tableRef} aria-label={item.title || 'Spreadsheet'} sx={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
           <colgroup>
@@ -148,13 +141,6 @@ export function EmbedBody({ item, onChange }: { item: EmbedItem; onChange: OnIte
 
   return (
     <Stack spacing={1}>
-      <InputBase
-        value={item.title}
-        onChange={(e) => onChange({ title: e.target.value }, { debounce: true })}
-        placeholder="Google Sheet"
-        slotProps={{ input: { 'aria-label': 'Embed title' } }}
-        sx={{ typography: 'h3', width: '100%', '& input': { p: 0 } }}
-      />
       {editing || !embed ? (
         <Stack component="form" spacing={1} onSubmit={submit} noValidate>
           <TextField

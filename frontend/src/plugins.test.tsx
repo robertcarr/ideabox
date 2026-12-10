@@ -93,7 +93,9 @@ describe('the example Pros & cons plugin in the app', () => {
     await user.click(screen.getByRole('button', { name: 'Add pros and cons' }));
 
     const card = await within(desk).findByRole('article', { name: 'Pros and cons: empty' });
-    await user.type(within(card).getByLabelText('Decision'), 'Sell online?');
+    // Its name is in the title bar: click it and type.
+    await user.click(within(card).getByRole('button', { name: 'Rename Pros and cons: empty' }));
+    await user.type(within(card).getByRole('textbox', { name: 'Name for Pros and cons: empty' }), 'Sell online?{Enter}');
     await user.type(within(card).getByLabelText('Pro 1'), 'Reach');
     await user.click(within(card).getByRole('button', { name: 'Add con' }));
     expect(within(card).getAllByLabelText(/^Con \d$/)).toHaveLength(2);

@@ -47,6 +47,8 @@ class Placement(BaseModel):
     accent: Literal["red", "gold", "green", "blue", "purple", "pink"] | None = None
     # A width the person resized the item to, in px (frontend tokens: itemMinWidth, itemMaxWidth).
     width: float | None = Field(default=None, ge=160, le=1200)
+    # A name for kinds without a title of their own (sticky notes, images, reminders), set from the title bar.
+    name: str | None = Field(default=None, max_length=120)
 
 
 def _split(data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

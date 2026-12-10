@@ -20,13 +20,6 @@ const fieldSx = {
 export function NoteBody({ item, onChange }: { item: NoteItem; onChange: OnItemChange }) {
   return (
     <Stack spacing={1}>
-      <InputBase
-        value={item.title}
-        onChange={(e) => onChange({ title: e.target.value }, { debounce: true })}
-        placeholder="Untitled note"
-        slotProps={{ input: { 'aria-label': 'Note title' } }}
-        sx={{ ...fieldSx, typography: 'h2' }}
-      />
       <RichTextEditor html={item.html} label="Note text" onChange={(html) => onChange({ html }, { debounce: true })} />
     </Stack>
   );
@@ -102,13 +95,6 @@ export function TodosBody({ item, onChange }: { item: TodosItem; onChange: OnIte
 
   return (
     <Stack spacing={0.5}>
-      <InputBase
-        value={item.title}
-        onChange={(e) => onChange({ title: e.target.value }, { debounce: true })}
-        placeholder="To-dos"
-        slotProps={{ input: { 'aria-label': 'List title' } }}
-        sx={{ ...fieldSx, typography: 'h3' }}
-      />
       {item.todos.length === 0 && (
         <Typography variant="body2" color="text.secondary">
           Nothing to do yet.
@@ -192,13 +178,6 @@ export function GoalBody({ item, onChange }: { item: GoalItem; onChange: OnItemC
 
   return (
     <Stack spacing={1.25}>
-      <InputBase
-        value={item.title}
-        onChange={(e) => onChange({ title: e.target.value }, { debounce: true })}
-        placeholder="Name this goal"
-        slotProps={{ input: { 'aria-label': 'Goal' } }}
-        sx={{ ...fieldSx, typography: 'h3' }}
-      />
       <Stack spacing={0.5}>
         <LinearProgress
           variant="determinate"

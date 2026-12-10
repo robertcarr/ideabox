@@ -141,6 +141,7 @@ BASE_FIELDS = {
     "collapsed",
     "accent",
     "width",
+    "name",
 }
 
 _TAGS = re.compile(r"<[^>]+>")
@@ -251,6 +252,8 @@ def _get_idea(ctx: ToolContext, args: IdeaInput) -> dict[str, Any]:
                 "id": i["id"],
                 "kind": i["kind"],
                 "text": item_text(i, spec.text_fields if (spec := registry.kind(i["kind"])) else None),
+                # The name the person gave it in its title bar, for kinds without a title of their own.
+                **({"name": i["name"]} if i.get("name") else {}),
                 "pending": bool(i.get("pending")),
                 # The color the person grouped it with, if any (e.g. "red").
                 **({"color": i["accent"]} if i.get("accent") else {}),

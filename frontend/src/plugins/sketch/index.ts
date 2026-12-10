@@ -13,6 +13,7 @@ import './types';
 
 const sketch: KindDefinition<'sketch'> = {
   kind: 'sketch',
+  titleField: 'title',
   name: 'Sketch',
   handleLabel: 'Sketch',
   icon: DrawIcon,

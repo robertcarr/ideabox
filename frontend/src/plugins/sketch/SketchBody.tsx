@@ -530,13 +530,6 @@ export function SketchBody({ item, onChange }: ItemBodyProps<'sketch'>) {
 
   return (
     <Stack spacing={1}>
-      <InputBase
-        value={item.title}
-        onChange={(e) => onChange({ title: e.target.value.slice(0, LIMITS.title) }, { debounce: true })}
-        placeholder="What is this sketch?"
-        slotProps={{ input: { 'aria-label': 'Sketch title' } }}
-        sx={{ typography: 'h3', width: '100%', '& input': { p: 0 } }}
-      />
 
       <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
         <ToggleButtonGroup exclusive size="small" value={tool} onChange={(_, t: Tool | null) => t && pickTool(t)} aria-label="Drawing tool">

@@ -61,6 +61,11 @@ export interface KindDefinition<K extends DeskItemKind = DeskItemKind> {
   collapsible?: boolean;
   /** False for kinds whose width is fixed (a desk folder's icon). Others can be resized. */
   resizable?: boolean;
+  /**
+   * The content field that is the item's name (e.g. "title"), shown and edited in its title bar.
+   * Kinds without one get the platform `name` field instead.
+   */
+  titleField?: string;
   /** Rough rendered height, for tidy layouts. */
   estimateHeight: (item: ItemOf<K>) => number;
   /** Column order in tidy layouts (lower is further left). */

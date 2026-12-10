@@ -2,11 +2,12 @@ import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import UnfoldLessIcon from '@mui/icons-material/UnfoldLess';
 import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
-import { Box, Button, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, type SvgIconProps } from '@mui/material';
+import { Box, Button, ButtonBase, IconButton, InputBase, Menu, MenuItem, Stack, Tooltip, Typography, type SvgIconProps } from '@mui/material';
 import { useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { useGridSnap } from '../../hooks/deskGrid';
 import { clampToDesk, placeOnDesk } from '../../hooks/useDesk';
 import { canFileIntoFolder, canGoInCollection, deskDropTargetAt, type DeskDropTarget } from '../../lib/deskDrop';
+import { MAX_ITEM_NAME } from '../../lib/labels';
 import type { DeskItem, ID } from '../../lib/types';
 import { widthOf } from '../../plugins/registry';
 import type { MenuAction } from '../../plugins/types';
@@ -55,9 +56,98 @@ export interface DeskItemFrameProps {
   onPickAccent?: (accent: ItemAccent | undefined) => void;
   /** Resizing: a new width, or undefined to go back to the kind's own. Omit for kinds that do not resize. */
   onResize?: (width: number | undefined) => void;
+  /** The item's own name (its title, or the name given here); shown in the title bar in place of the kind. */
+  name?: string;
+  /** Renaming from the title bar (click the name) and the ⋯ menu. */
+  onRename?: (name: string) => void;
   icon?: ComponentType<SvgIconProps>;
   title?: string;
   children: ReactNode;
+}
+
+/** The name in the title bar: click (or Enter) to edit in place; Enter or leaving saves, Escape cancels. */
+function NameInBar({
+  name,
+  placeholder,
+  label,
+  editing,
+  setEditing,
+  onRename,
+}: {
+  name: string;
+  placeholder: string;
+  label: string;
+  editing: boolean;
+  setEditing: (on: boolean) => void;
+  onRename?: (name: string) => void;
+}) {
+  const [draft, setDraft] = useState(name);
+  const done = useRef(false);
+  if (editing && onRename) {
+    const finish = (save: boolean) => {
+      if (done.current) return;
+      done.current = true;
+      if (save && draft.trim() !== name) onRename(draft);
+      setEditing(false);
+    };
+    return (
+      <InputBase
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onFocus={(e) => {
+          done.current = false;
+          e.target.select();
+        }}
+        onBlur={() => finish(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            finish(true);
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            finish(false);
+          }
+        }}
+        placeholder={placeholder}
+        slotProps={{ input: { 'aria-label': `Name for ${label}`, maxLength: MAX_ITEM_NAME } }}
+        sx={{ flex: 1, minWidth: 0, typography: 'body2', fontWeight: 600, px: 0.75, bgcolor: 'background.paper', borderRadius: 1, outline: 2, outlineColor: 'primary.main' }}
+      />
+    );
+  }
+  const text = (
+    // Up to two lines, so names stay readable on narrow cards.
+    <Typography
+      variant="body2"
+      sx={{
+        fontWeight: 600,
+        color: name ? 'text.primary' : 'text.secondary',
+        textAlign: 'left',
+        overflow: 'hidden',
+        display: '-webkit-box',
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: 'vertical',
+        overflowWrap: 'anywhere',
+      }}
+    >
+      {name || placeholder}
+    </Typography>
+  );
+  if (!onRename) return <Box sx={{ flex: 1, minWidth: 0 }}>{text}</Box>;
+  return (
+    <Tooltip title="Click to rename" placement="top" enterDelay={600}>
+      <ButtonBase
+        aria-label={`Rename ${label}`}
+        onClick={() => {
+          setDraft(name);
+          setEditing(true);
+        }}
+        sx={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', px: 0.5, py: 0.25, borderRadius: 1, '&:hover, &.Mui-focusVisible': { bgcolor: 'action.hover' } }}
+      >
+        {text}
+      </ButtonBase>
+    </Tooltip>
+  );
 }
 
 /**
@@ -88,12 +178,16 @@ export function DeskItemFrame({
   onToggleCollapsed,
   onPickAccent,
   onResize,
+  name = '',
+  onRename,
   icon: Icon,
   title,
   children,
 }: DeskItemFrameProps) {
   const savedWidth = width ?? widthOf(item);
   const [resizing, setResizing] = useState<number | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const renameAfterMenu = useRef(false);
   const resizeStart = useRef<{ px: number; w: number } | null>(null);
   const fullWidth = resizing ?? savedWidth;
   const shownWidth = collapsed ? Math.min(fullWidth, desk.collapsedMaxWidth) : fullWidth;
@@ -198,6 +292,8 @@ export function DeskItemFrame({
     ...extraActions,
     ...(onPickAccent ? [{ label: 'Color…', onSelect: () => setColorAnchor(moreButton.current) }] : []),
     ...(onResize && item.width !== undefined && !collapsed ? [{ label: 'Reset width', onSelect: () => onResize(undefined) }] : []),
+    // Opened once the menu has closed: closing it returns focus to ⋯, which would end the editing at once.
+    ...(onRename ? [{ label: 'Rename…', onSelect: () => (renameAfterMenu.current = true) }] : []),
     { label: 'Delete', onSelect: () => onRemove(item.id) },
   ];
   // The color's name goes with it, so grouping never depends on seeing the color.
@@ -274,17 +370,28 @@ export function DeskItemFrame({
         >
           <DragIndicatorIcon fontSize="small" />
         </IconButton>
-        {collapsed ? (
+        {kindLabel || renaming || name ? (
+          // The item's name (or, until it has one, its kind), with the kind's icon so the kind stays clear.
+          <Stack direction="row" spacing={0.75} sx={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+            {Icon && <Icon fontSize="small" aria-hidden="true" />}
+            <NameInBar
+              name={name}
+              placeholder={kindLabel ?? title ?? ''}
+              label={label}
+              editing={renaming}
+              setEditing={setRenaming}
+              onRename={collapsed && !renaming ? undefined : onRename}
+            />
+          </Stack>
+        ) : collapsed ? (
           <Stack direction="row" spacing={0.75} sx={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
             {Icon && <Icon fontSize="small" aria-hidden="true" />}
             <Typography variant="label" noWrap>
-              {kindLabel ?? title}
+              {title}
             </Typography>
           </Stack>
         ) : (
-          <Typography variant="label" sx={{ flex: 1 }}>
-            {kindLabel}
-          </Typography>
+          <Box sx={{ flex: 1 }} />
         )}
         {handleExtras}
         {onToggleCollapsed && (
@@ -310,7 +417,20 @@ export function DeskItemFrame({
         >
           <MoreHorizIcon fontSize="small" />
         </IconButton>
-        <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+        <Menu
+          anchorEl={menuAnchor}
+          open={Boolean(menuAnchor)}
+          onClose={() => setMenuAnchor(null)}
+          slotProps={{
+            transition: {
+              onExited: () => {
+                if (!renameAfterMenu.current) return;
+                renameAfterMenu.current = false;
+                setRenaming(true);
+              },
+            },
+          }}
+        >
           {actions.map((a) => (
             <MenuItem
               key={a.label}
