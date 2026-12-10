@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { AuthGate, AuthProvider } from './components/auth/AuthProvider';
 import { HomeView } from './components/home/HomeView';
 import { IdeaView } from './components/IdeaView';
+import { FeedbackButton } from './components/shell/FeedbackButton';
 import { HOME, TopBar } from './components/shell/TopBar';
 import { ErrorState, LoadingState } from './components/StateViews';
 import { useIdeas } from './hooks/useIdeas';
@@ -68,6 +69,7 @@ function Workspace() {
           ) : (
             <HomeView onOpenIdea={setSelected} />
           ))}
+        <FeedbackButton view={idea ? 'idea' : 'home'} />
     </Box>
   );
 }

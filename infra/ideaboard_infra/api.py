@@ -30,6 +30,7 @@ ROUTES: list[tuple[str, bool]] = [
     ("PATCH /ideas/{ideaId}/items/{itemId}", True),
     ("DELETE /ideas/{ideaId}/items/{itemId}", True),
     ("POST /ideas/{ideaId}/moves", True),
+    ("POST /feedback", True),
     ("POST /assistant/questions", True),
     ("GET /assistant/questions/{questionId}", True),
 ]

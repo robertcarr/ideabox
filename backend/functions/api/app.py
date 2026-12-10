@@ -20,6 +20,7 @@ from ideaboard_core.assistant_store import MAX_QUESTION, AssistantStore, DailyLi
 from ideaboard_core.auth import principal_from_event
 from ideaboard_core.config import get_settings
 from ideaboard_core.desk_store import MAX_DESCRIPTION, DeskStore, VersionConflict
+from ideaboard_core.feedback_store import MAX_MESSAGE, FeedbackLimitReached, FeedbackStore
 from ideaboard_core.http import ApiError, create_router
 from ideaboard_core.items import ItemError
 from ideaboard_core.onboarding import ensure_onboarded
@@ -41,6 +42,11 @@ def get_store() -> DeskStore:
 @lru_cache(maxsize=1)
 def get_questions() -> AssistantStore:
     return AssistantStore(get_settings().table_name)
+
+
+@lru_cache(maxsize=1)
+def get_feedback() -> FeedbackStore:
+    return FeedbackStore(get_settings().table_name)
 
 
 @lru_cache(maxsize=1)
@@ -105,6 +111,15 @@ class IdeaPatch(BaseModel):
     description: str | None = Field(default=None, max_length=MAX_DESCRIPTION)
     # Sending null clears the priority.
     priority: Literal["low", "medium", "high"] | None = None
+
+
+class NewFeedback(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    kind: Literal["suggestion", "missing", "problem", "praise"] = "suggestion"
+    message: str = Field(default="", max_length=MAX_MESSAGE)
+    # Where in the app it was sent from ("home", "idea"); never the idea's content.
+    view: str | None = Field(default=None, max_length=40)
+    appVersion: str | None = Field(default=None, max_length=40)  # noqa: N815 (matches the JSON)
 
 
 class NewQuestion(BaseModel):
@@ -237,6 +252,30 @@ def delete_item(idea_id: str, item_id: str) -> Response:
 def move_items(idea_id: str) -> dict[str, Any]:
     body = _body(Moves)
     return {"items": get_store().move_items(_user(), idea_id, [m.model_dump() for m in body.moves])}
+
+
+# ---- Feedback -------------------------------------------------------------------------------
+
+
+@app.post("/feedback")
+@tracer.capture_method
+def send_feedback() -> Response:
+    body = _body(NewFeedback)
+    try:
+        saved = get_feedback().submit(
+            _user(),
+            rating=body.rating,
+            kind=body.kind,
+            message=body.message,
+            view=body.view,
+            app_version=body.appVersion,
+        )
+    except FeedbackLimitReached as err:
+        raise ApiError(
+            HTTPStatus.TOO_MANY_REQUESTS, "daily_limit", "Thanks for all the feedback today! Please send more tomorrow."
+        ) from err
+    logger.info("Feedback received", extra={"rating": body.rating, "kind": body.kind})
+    return _json(HTTPStatus.CREATED, {"feedback": saved})
 
 
 # ---- Assistant ------------------------------------------------------------------------------

@@ -16,6 +16,7 @@ const KEYS = {
   ideas: `${PREFIX}ideas`,
   items: (ideaId: ID) => `${PREFIX}items:${ideaId}`,
   activity: (ideaId: ID) => `${PREFIX}activity:${ideaId}`,
+  feedback: `${PREFIX}feedback`,
 };
 
 export class StorageFullError extends Error {
@@ -235,3 +236,20 @@ export async function dashboard(): Promise<{ ideas: Idea[]; items: DeskItem[]; a
   const [ideas, items, activity] = await Promise.all([listIdeas(), listAllItems(), listActivity()]);
   return { ideas, items, activity };
 }
+
+/** Product feedback, kept in this browser when there is no server (local development). */
+export async function sendFeedback(input: FeedbackInput): Promise<void> {
+  await simulateNetwork();
+  write(KEYS.feedback, [...read<object[]>(KEYS.feedback, []), { ...input, createdAt: new Date().toISOString() }]);
+}
+
+export interface FeedbackInput {
+  rating: number;
+  kind: FeedbackKind;
+  message: string;
+  /** Where in the app it was sent from: "home" or "idea" (never an idea's content). */
+  view?: string;
+  appVersion?: string;
+}
+
+export type FeedbackKind = 'suggestion' | 'missing' | 'problem' | 'praise';

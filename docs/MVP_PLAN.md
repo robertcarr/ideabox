@@ -373,6 +373,8 @@ Current state, open items and how to resume: [STATUS.md](STATUS.md).
 - [x] Sign-in pages branded in code (Cognito managed login; `infra/ideaboard_infra/login_branding/`); app favicon
 - [x] Idea description (under the title, 280 characters) and Low / Medium / High priority, shown on Home and read by the assistants
 - [x] Roll up any desk card to a strip with its essentials (per-kind `essentials` in the plugin contract); larger pictures on hover
+- [x] Color any desk card (six named colors: outline and top bar) to group and highlight items; validated palette, names in labels
+- [x] Feedback button on every page: 1–5 rating, topic (suggestion, missing, problem, praise) and a note; stored per month (`FEEDBACK#YYYY-MM`) for the admin area in M6; 20 per person per day
 
 **M4, first slice (deployed to dev on 2026-12-09, not yet tried with a real question):** Home's assistant answers with Claude when signed in (D10)
 - [x] `assistant` Lambda: a capped tool loop (6 rounds) over the plugins' read tools, as the asking person; tool results treated as data, not instructions
