@@ -15,6 +15,7 @@ const tokens = { width: 440 } as const;
 
 const prosCons: KindDefinition<'proscons'> = {
   kind: 'proscons',
+  titleField: 'title',
   name: 'Pros and cons',
   handleLabel: 'Pros & cons',
   icon: BalanceIcon,

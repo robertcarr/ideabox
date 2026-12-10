@@ -209,3 +209,23 @@ def test_the_ai_sees_when_an_idea_started_and_its_target_date(store):
     assert listed["targetDate"] == "2027-03-01" and listed["started"] == idea["createdAt"][:10]
     one = tools.tool("get_idea").handler(ctx, tools.tool("get_idea").input_model(idea_id=idea["id"]))["idea"]
     assert one["targetDate"] == "2027-03-01"
+
+
+def test_items_without_a_title_can_be_named_and_the_ai_sees_the_name(store):
+    from ideaboard_core.auth import Principal
+    from ideaboard_core.items import ItemError
+    from ideaboard_core.plugins import default_registry
+    from ideaboard_core.plugins.base import ToolContext
+
+    idea = store.create_idea("dana", "I")
+    item = store.create_item("dana", idea["id"], sticky())
+    named = store.update_item("dana", idea["id"], item["id"], {"name": "Big question"}, item["version"])
+    assert named["name"] == "Big question"
+    with pytest.raises(ItemError):
+        store.update_item("dana", idea["id"], item["id"], {"name": "x" * 121}, named["version"])
+    ctx = ToolContext(principal=Principal(user_id="dana"), repo=store, app_name="Ideaboard")
+    get_idea = default_registry().tool("get_idea")
+    seen = get_idea.handler(ctx, get_idea.input_model(idea_id=idea["id"]))["items"][0]
+    assert seen["name"] == "Big question"
+    cleared = store.update_item("dana", idea["id"], item["id"], {"name": None}, named["version"])
+    assert "name" not in cleared

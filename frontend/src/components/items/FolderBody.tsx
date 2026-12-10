@@ -13,7 +13,6 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  InputBase,
   LinearProgress,
   List,
   ListItemButton,
@@ -272,13 +271,6 @@ export function FolderBody({ item, onChange }: { item: FolderItem; onChange: OnI
       sx={{ outline: highlight === 'root' ? 2 : 0, outlineStyle: 'dashed', outlineColor: 'primary.main', outlineOffset: 4, borderRadius: 1 }}
     >
       <Stack spacing={1}>
-        <InputBase
-          value={item.title}
-          onChange={(e) => onChange({ title: e.target.value }, { debounce: true })}
-          placeholder="Untitled folder"
-          slotProps={{ input: { 'aria-label': 'Folder title' } }}
-          sx={{ typography: 'h3', width: '100%', '& input': { p: 0 } }}
-        />
 
         <Stack direction="row" spacing={1}>
           <Button size="small" startIcon={<CreateNewFolderIcon />} onClick={() => setCreating(true)}>

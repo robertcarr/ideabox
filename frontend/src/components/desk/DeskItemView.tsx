@@ -1,7 +1,7 @@
 import { Box, Stack, Typography } from '@mui/material';
 import type { UseDesk } from '../../hooks/useDesk';
 import { canGoInCollection, type DeskDropTarget } from '../../lib/deskDrop';
-import { itemLabel } from '../../lib/labels';
+import { itemLabel, itemName, renamePatch } from '../../lib/labels';
 import type { CollectionItem, DeskItem } from '../../lib/types';
 import { findKind } from '../../plugins/registry';
 import type { ItemBodyProps, MenuAction, OnItemChange } from '../../plugins/types';
@@ -47,6 +47,8 @@ export function DeskItemView({ item, actions }: { item: DeskItem; actions: Actio
       onPickAccent={def ? (accent) => actions.updateItem(item.id, { accent }) : undefined}
       onToggleCollapsed={collapsible ? () => actions.updateItem(item.id, { collapsed: collapsed ? undefined : true }) : undefined}
       onResize={def && def.resizable !== false ? (w) => actions.updateItem(item.id, { width: w }) : undefined}
+      name={itemName(item)}
+      onRename={def ? (name) => actions.updateItem(item.id, renamePatch(item, name)) : undefined}
       icon={def?.icon}
       title={def?.name}
       // Suggestions are reviewed with Keep/Discard first; analysis comes after.
@@ -63,7 +65,8 @@ export function DeskItemView({ item, actions }: { item: DeskItem; actions: Actio
       }
     >
       {collapsed ? (
-        <RolledUp item={item} title={def?.summary(item as never)?.trim() || def?.name || ''} />
+        // Kinds that show their name in the title bar do not repeat it here.
+        <RolledUp item={item} title={def?.handleLabel ? '' : itemName(item) || def?.summary(item as never)?.trim() || def?.name || ''} />
       ) : Body ? (
         <Body item={item as never} onChange={onChange} />
       ) : (

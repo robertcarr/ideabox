@@ -89,3 +89,22 @@ def test_api_shows_the_plan_and_explains_a_used_up_allowance(assistant_api):
     assert status == 429 and body["error"]["code"] == "monthly_limit"
     assert "Pro includes 600 a month" in body["error"]["message"] and "Plan & usage" in body["error"]["message"]
     assert req(api, "GET", "/me/plan")[1]["plan"]["usage"]["aiMonth"] == PLANS["free"].ai_per_month
+
+
+def test_the_homepage_shows_the_same_plans_as_the_server():
+    """frontend/src/config/plans.ts is shown before sign-in; it must match PLANS and TRIAL_DAYS here."""
+    import re
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "config" / "plans.ts").read_text()
+    assert re.search(r"TRIAL_DAYS = (\d+);", source).group(1) == str(TRIAL_DAYS)
+    for plan in PLANS.values():
+        line = next(line for line in source.splitlines() if f"id: '{plan.id}', name:" in line)
+        shown = {k: int(v) for k, v in re.findall(r"(priceMonth|priceYear|aiPerMonth|aiPerDay): (\d+)", line)}
+        assert shown == {
+            "priceMonth": plan.price_month,
+            "priceYear": plan.price_year,
+            "aiPerMonth": plan.ai_per_month,
+            "aiPerDay": plan.ai_per_day,
+        }, f"frontend/src/config/plans.ts shows different numbers for {plan.name}"
+        assert f"name: '{plan.name}'" in line and f"blurb: '{plan.blurb}'" in line

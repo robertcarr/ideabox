@@ -40,6 +40,7 @@ const excerpt = (text: string, max = 90) => {
 
 const note: KindDefinition<'note'> = {
   kind: 'note',
+  titleField: 'title',
   name: 'Note',
   handleLabel: 'Note',
   icon: NotesIcon,
@@ -92,6 +93,7 @@ const image: KindDefinition<'image'> = {
 
 const todos: KindDefinition<'todos'> = {
   kind: 'todos',
+  titleField: 'title',
   name: 'To-do list',
   handleLabel: 'To-dos',
   icon: ChecklistIcon,
@@ -117,6 +119,7 @@ const todos: KindDefinition<'todos'> = {
 
 const goal: KindDefinition<'goal'> = {
   kind: 'goal',
+  titleField: 'title',
   name: 'Goal',
   handleLabel: 'Goal',
   icon: FlagIcon,
@@ -161,6 +164,7 @@ const reminder: KindDefinition<'reminder'> = {
 
 const sheet: KindDefinition<'sheet'> = {
   kind: 'sheet',
+  titleField: 'title',
   name: 'Spreadsheet',
   handleLabel: 'Sheet',
   icon: TableIcon,
@@ -188,6 +192,7 @@ const sheet: KindDefinition<'sheet'> = {
 
 const embed: KindDefinition<'embed'> = {
   kind: 'embed',
+  titleField: 'title',
   name: 'Google Sheet',
   handleLabel: 'Google Sheet',
   icon: GoogleSheetIcon,
@@ -205,6 +210,7 @@ const embed: KindDefinition<'embed'> = {
 
 const folder: KindDefinition<'folder'> = {
   kind: 'folder',
+  titleField: 'title',
   name: 'Folder',
   handleLabel: 'Folder',
   icon: FilesIcon,
@@ -225,6 +231,7 @@ const folder: KindDefinition<'folder'> = {
 
 const link: KindDefinition<'link'> = {
   kind: 'link',
+  titleField: 'title',
   name: 'Link',
   handleLabel: 'Link',
   icon: LinkIcon,
@@ -248,6 +255,7 @@ const link: KindDefinition<'link'> = {
 
 const collection: KindDefinition<'collection'> = {
   kind: 'collection',
+  titleField: 'title',
   name: 'Desk folder',
   icon: DeskFolderIcon,
   width: desk.itemWidth.collection,

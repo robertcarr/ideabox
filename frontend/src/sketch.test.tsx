@@ -1,6 +1,6 @@
 /** The Sketch item: drawing, diagram shapes, text, editing, undo, and what the AI and rolled-up view see. */
 import { ThemeProvider } from '@mui/material';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -273,16 +273,6 @@ describe('drawing on a sketch', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Selected: black oval "Idea"');
     await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
     expect(shapesNow()[0]).toMatchObject({ y: 178 });
-  });
-
-  it('titles the sketch', async () => {
-    const changes: DeskItemPatch[] = [];
-    render(<Harness initial={sketchItem([], '')} changes={changes} />);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Sketch title' }), {
-      target: { value: 'Store layout' },
-    });
-    await act(async () => {});
-    expect(changes.at(-1)).toEqual({ title: 'Store layout' });
   });
 });
 

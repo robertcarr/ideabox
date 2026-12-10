@@ -10,6 +10,7 @@ import { landing } from '../../theme/tokens';
 import { HeroDesk } from './HeroDesk';
 import { brand } from '../../config/brand';
 import { TRIAL_DAYS } from '../../config/plans';
+import { Pricing } from './Pricing';
 
 const FEATURES: { icon: ReactNode; title: string; body: string }[] = [
   {
@@ -101,15 +102,20 @@ export function LandingPage() {
     <Box sx={{ bgcolor: 'background.default', minHeight: '100vh' }}>
       <Box component="header" sx={{ ...section, py: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <Logo />
-        {status === 'disabled' ? (
-          <Button href="/" color="inherit">
-            Open the app
+        <Stack direction="row" spacing={1}>
+          <Button href="#pricing" color="inherit">
+            Pricing
           </Button>
-        ) : (
-          <Button color="inherit" onClick={() => signIn()}>
-            Sign in
-          </Button>
-        )}
+          {status === 'disabled' ? (
+            <Button href="/" color="inherit">
+              Open the app
+            </Button>
+          ) : (
+            <Button color="inherit" onClick={() => signIn()}>
+              Sign in
+            </Button>
+          )}
+        </Stack>
       </Box>
 
       <Box component="main">
@@ -193,6 +199,8 @@ export function LandingPage() {
             ))}
           </Box>
         </Box>
+
+        <Pricing local={status === 'disabled'} onStart={() => signIn()} />
 
         {/* Closing call to action */}
         <Box component="section" aria-labelledby="cta-title" sx={{ bgcolor: 'chrome.main', color: 'chrome.text', py: { xs: 8, md: 10 } }}>

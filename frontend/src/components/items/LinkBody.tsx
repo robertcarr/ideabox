@@ -1,6 +1,6 @@
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PublicIcon from '@mui/icons-material/Public';
-import { Box, Button, CircularProgress, InputBase, Link, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Link, Stack, TextField, Typography } from '@mui/material';
 import { useState, type FormEvent } from 'react';
 import { useLinkSnapshot } from '../../hooks/useLinkSnapshot';
 import { domainOf, normalizeUrl } from '../../lib/links';
@@ -111,13 +111,6 @@ export function LinkBody({ item, onChange }: { item: LinkItem; onChange: OnItemC
   return (
     <Stack spacing={1}>
       <SnapshotLink url={item.url} label={`Open ${item.title || domain} in a new tab`} />
-      <InputBase
-        value={item.title}
-        onChange={(e) => onChange({ title: e.target.value }, { debounce: true })}
-        placeholder={domain}
-        slotProps={{ input: { 'aria-label': 'Link title' } }}
-        sx={{ typography: 'h3', width: '100%', '& input': { p: 0 } }}
-      />
       <Typography variant="body2" color="text.secondary" noWrap title={item.url}>
         {item.url.replace(/^https?:\/\//, '')}
       </Typography>

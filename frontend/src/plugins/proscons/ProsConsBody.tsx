@@ -44,13 +44,6 @@ function Column({ title, icon, values, onChange }: { title: 'Pros' | 'Cons'; ico
 export function ProsConsBody({ item, onChange }: ItemBodyProps<'proscons'>) {
   return (
     <Stack spacing={1}>
-      <InputBase
-        value={item.title}
-        onChange={(e) => onChange({ title: e.target.value }, { debounce: true })}
-        placeholder="What are you deciding?"
-        slotProps={{ input: { 'aria-label': 'Decision' } }}
-        sx={{ typography: 'h3', width: '100%', '& input': { p: 0 } }}
-      />
       <Stack direction="row" spacing={2}>
         <Column title="Pros" icon={<ThumbUpIcon fontSize="small" />} values={item.pros} onChange={(pros) => onChange({ pros }, { debounce: true })} />
         <Column title="Cons" icon={<ThumbDownIcon fontSize="small" />} values={item.cons} onChange={(cons) => onChange({ cons }, { debounce: true })} />
