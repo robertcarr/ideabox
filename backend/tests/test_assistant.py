@@ -76,7 +76,10 @@ def tool_results(request):
 
 def test_tools_offered_are_read_only_sorted_and_described():
     tools = tool_definitions(default_registry())
-    assert [t["name"] for t in tools] == ["get_idea", "list_ideas", "list_item_kinds"]  # read-only, sorted
+    assert [t["name"] for t in tools] == ["get_idea", "list_ideas", "list_item_kinds", "read_web_page", "web_search"]
+    # Read-only by default, sorted; "suggest" adds suggest_item.
+    suggesting = [t["name"] for t in tool_definitions(default_registry(), ("read", "suggest"))]
+    assert "suggest_item" in suggesting and len(suggesting) == len(tools) + 1
     assert all(
         t["description"] and t["input_schema"]["type"] == "object" and "title" not in t["input_schema"] for t in tools
     )
@@ -193,7 +196,7 @@ def test_worker_answers_and_records_the_result(worker, store):
     status = worker.run({"userId": "dana", "questionId": q["id"]}, FakeClaude(reply(text("You have one idea."))))
     assert status == "done"
     got = qs.get("dana", q["id"])
-    assert got["status"] == "done" and got["answer"] == {"text": "You have one idea.", "ideaIds": []}
+    assert got["status"] == "done" and got["answer"] == {"text": "You have one idea.", "ideaIds": [], "suggested": []}
 
 
 def test_worker_records_a_failure_without_details(worker):
@@ -326,3 +329,96 @@ def test_a_question_about_a_deleted_item_ends_with_an_error(worker, store):
     idea = store.create_idea("dana", "Jam shop")
     q = AssistantStore("ideaboard-test").create("dana", "Hi", about={"ideaId": idea["id"], "itemId": "gone"})
     assert worker.run({"userId": "dana", "questionId": q["id"]}, FakeClaude()) == "error"
+
+
+# ---- Suggesting items, and the web research placeholder (docs/AGENTS.md) ----------------------
+
+
+def note_call(idea_id, title, id_):
+    item = {"kind": "note", "title": title, "html": "<ul><li><p>Acme Packs</p></li></ul>"}
+    return call("suggest_item", {"idea_id": idea_id, "item": item, "reason": "You asked for competitors."}, id_)
+
+
+def test_suggests_a_note_on_the_desk_and_says_where(ctx, store):
+    idea = store.create_idea("dana", "Jam shop")
+    client = FakeClaude(
+        reply(note_call(idea["id"], "3 competitors", "s1"), stop="tool_use"),
+        reply(text("I added a note with 3 competitors to your desk.")),
+    )
+    answer = answer_question(
+        client,
+        model=MODEL,
+        registry=default_registry(),
+        ctx=ctx,
+        question="Find 3 competitors and put them in a note",
+        today="2026-12-10",
+        access=("read", "suggest"),
+    )
+    note = next(i for i in store.list_items("dana", idea["id"]) if i["kind"] == "note")
+    assert (
+        note["pending"] is True and note["createdBy"] == "assistant" and note["reason"] == "You asked for competitors."
+    )
+    assert (note["x"], note["y"]) == (108, 36)  # near the top left, clear of the toolbar
+    assert answer.suggested == [{"ideaId": idea["id"], "itemId": note["id"], "kind": "note"}]
+    assert answer.idea_ids == [idea["id"]]  # so Home can offer "Open Jam shop"
+    system = "\n".join(b["text"] for b in client.requests[0]["system"])
+    assert "suggest_item" in system and "keeps or discards" in system
+    assert "suggest_item" in [t["name"] for t in client.requests[0]["tools"]]
+
+
+def test_suggestions_are_capped_and_cascade(ctx, store):
+    from ideaboard_core.assistant import MAX_SUGGESTIONS
+
+    idea = store.create_idea("dana", "Jam shop")
+    calls_ = [note_call(idea["id"], f"Note {n}", f"s{n}") for n in range(MAX_SUGGESTIONS + 2)]
+    client = FakeClaude(reply(*calls_, stop="tool_use"), reply(text("Done.")))
+    answer = answer_question(
+        client,
+        model=MODEL,
+        registry=default_registry(),
+        ctx=ctx,
+        question="Lots of notes",
+        today="2026-12-10",
+        access=("read", "suggest"),
+    )
+    assert len(answer.suggested) == MAX_SUGGESTIONS
+    results = tool_results(client.requests[1])
+    assert results[-1]["is_error"] and "answer now" in results[-1]["content"]
+    spots = sorted((i["x"], i["y"]) for i in store.list_items("dana", idea["id"]))
+    assert spots[0] == (108, 36) and spots[1] == (144, 72)
+
+
+def test_web_search_says_it_is_not_connected_yet(ctx):
+    client = FakeClaude(
+        reply(
+            call("web_search", {"query": "solar backpack brands"}, "w1"),
+            call("read_web_page", {"url": "https://example.com"}, "w2"),
+            call("read_web_page", {"url": "file:///etc/passwd"}, "w3"),
+            stop="tool_use",
+        ),
+        reply(text("I can't search the web yet.")),
+    )
+    ask(client, ctx, "Find 3 competitors")
+    results = {r["tool_use_id"]: r for r in tool_results(client.requests[1])}
+    assert results["w1"]["is_error"] and "not connected yet" in results["w1"]["content"]
+    assert results["w2"]["is_error"] and "not connected yet" in results["w2"]["content"]
+    assert results["w3"]["is_error"] and "Only http and https" in results["w3"]["content"]
+
+
+def test_worker_lets_home_questions_suggest_but_not_item_questions(worker, store):
+    idea = store.create_idea("dana", "Jam shop")
+    item = store.create_item("dana", idea["id"], {"kind": "sticky", "text": "Markets", "color": "yellow"})
+    qs = AssistantStore("ideaboard-test")
+
+    home = FakeClaude(reply(note_call(idea["id"], "Plan", "s1"), stop="tool_use"), reply(text("Added a plan.")))
+    q = qs.create("dana", "Draft a plan note for Jam shop")
+    assert worker.run({"userId": "dana", "questionId": q["id"]}, home) == "done"
+    assert "suggest_item" in [t["name"] for t in home.requests[0]["tools"]]
+    saved = qs.get("dana", q["id"])["answer"]
+    assert saved["suggested"][0]["kind"] == "note" and saved["ideaIds"] == [idea["id"]]
+
+    about = FakeClaude(reply(text("- Fine")))
+    q2 = qs.create("dana", "Feedback", about={"ideaId": idea["id"], "itemId": item["id"]})
+    assert worker.run({"userId": "dana", "questionId": q2["id"]}, about) == "done"
+    assert "suggest_item" not in [t["name"] for t in about.requests[0]["tools"]]
+    assert "You can only read here" in "\n".join(b["text"] for b in about.requests[0]["system"])

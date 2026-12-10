@@ -45,6 +45,8 @@ export interface AssistantReply {
   text: string;
   /** Ideas the answer names, for "Open" links. */
   ideaIds: ID[];
+  /** Items the assistant added to desks as suggestions (pending until kept). */
+  suggested?: { ideaId: ID; itemId: ID; kind: string }[];
 }
 
 export const localDataApi: DataApi = {

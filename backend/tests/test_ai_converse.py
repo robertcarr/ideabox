@@ -66,6 +66,8 @@ def test_the_assistant_loop_runs_on_converse(ctx):
         "get_idea",
         "list_ideas",
         "list_item_kinds",
+        "read_web_page",
+        "web_search",
     ]
     assert first["toolConfig"]["tools"][0]["toolSpec"]["inputSchema"]["json"]["type"] == "object"
     assert "output_config" not in first and "cache_control" not in first  # Claude-only, dropped

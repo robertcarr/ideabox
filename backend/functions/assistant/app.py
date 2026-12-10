@@ -61,8 +61,11 @@ def run(event: dict[str, Any], client: Any) -> str:
         ctx = ToolContext(principal=Principal(user_id=user_id), repo=desk, app_name=settings.app_name)
         registry = default_registry()
         question = questions.question_text(user_id, question_id)
+        # Questions about one item stay read-only (its panel pins answers itself); others may suggest items.
+        access: tuple[str, ...] = ("read", "suggest")
         if about := questions.about(user_id, question_id):
             question = item_question(desk, registry, user_id, about, question)
+            access = ("read",)
         # One fallback state per conversation: a question that fell back stays on the fallback model.
         with BetaFallbackState():
             answer = answer_question(
@@ -74,6 +77,7 @@ def run(event: dict[str, Any], client: Any) -> str:
                 today=datetime.now(UTC).date().isoformat(),
                 leader=prompts.leader(),
                 personal=prompts.personal(user_id),
+                access=access,
             )
     except Exception:
         logger.exception("Answering failed", extra={"questionId": question_id})
@@ -86,7 +90,7 @@ def run(event: dict[str, Any], client: Any) -> str:
         user_id,
         question_id,
         "done",
-        answer={"text": answer.text, "ideaIds": answer.idea_ids},
+        answer={"text": answer.text, "ideaIds": answer.idea_ids, "suggested": answer.suggested},
         usage=answer.usage,
     )
     return "done"

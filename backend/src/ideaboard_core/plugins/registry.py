@@ -66,9 +66,10 @@ def default_registry() -> Registry:
     """The plugins this deployment ships with. To add one, list it here."""
     from .core import core_plugin
     from .proscons import proscons_plugin
+    from .research import research_plugin
     from .sketch import sketch_plugin
 
     registry = Registry()
-    for plugin in (core_plugin(), proscons_plugin(), sketch_plugin()):
+    for plugin in (core_plugin(), proscons_plugin(), sketch_plugin(), research_plugin()):
         registry.register(plugin)
     return registry

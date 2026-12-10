@@ -24,6 +24,8 @@ export interface HomeAnswer {
   ideaIds: ID[];
   /** Set when the answer came from the AI model: shown as written (paragraphs and lists), and labelled. */
   blocks?: AnswerBlock[];
+  /** Suggestions the AI added to desks, waiting for Keep or Discard. */
+  suggested?: { ideaId: ID; itemId: ID; kind: string }[];
 }
 
 export type AnswerBlock = { type: 'paragraph'; text: string } | { type: 'list'; items: string[] };

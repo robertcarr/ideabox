@@ -1,6 +1,6 @@
 # Agent tasks: the assistant does things for you
 
-**Status: proposal (2026-12-10), not built.** For discussion before it goes into the plan.
+**Status (2026-12-10):** step 1 is built, and step 2's tools exist with a placeholder search service (no web access yet). Steps 3 and 4 are proposals.
 
 **Example:** "Find 3 competing businesses and put them in a note on my desk."
 The assistant searches the web, reads a few pages, writes a note with the three competitors and links to its sources, and puts it on the idea's desk.
@@ -20,11 +20,21 @@ This fits the existing design. CLAUDE.md asks that "anything the user can input 
 
 ## What to add
 
-### 1. Let the assistant suggest items (small)
+### 1. Let the assistant suggest items (small) — built
+
+Done:
+- Home questions offer `suggest_item`; questions about one item (the sparkle panel) stay read-only.
+- A question can add at most 5 suggestions (`MAX_SUGGESTIONS` in `assistant.py`).
+- Suggestions land near the desk's top left, each one a little below and right of the last.
+- The answer lists what was added (`suggested`), and Home says "Added 1 suggestion to Jam shop" with an Open button.
+
 
 Offer `suggest_item` alongside the read tools. Anything the assistant makes arrives as a pending item, with its reason, a dashed outline and Keep or Discard. That keeps decision D3 ("the AI only suggests") while letting it do real work.
 
-### 2. Web research tools, as a plugin (medium)
+### 2. Web research tools, as a plugin (medium) — tools built, search is a placeholder
+
+`backend/src/ideaboard_core/plugins/research.py` has both tools. They run through a provider chosen by `SEARCH_PROVIDER`, which defaults to `none`. The `none` provider answers that web search isn't connected yet, and the model then says so and works from what it knows, flagging what to verify. It did exactly that against the real model. To connect a service, add a provider class there and its key in Secrets Manager.
+
 
 A `research` plugin with two tools:
 

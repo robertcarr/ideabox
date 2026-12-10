@@ -35,7 +35,7 @@ export function useHomeAssistant(context: HomeContext): UseHomeAssistant {
         if (askAssistant) {
           const reply = await askAssistant(q);
           const blocks = textToBlocks(reply.text);
-          result = { heading: 'Answer', points: [], ideaIds: reply.ideaIds, blocks };
+          result = { heading: 'Answer', points: [], ideaIds: reply.ideaIds, blocks, suggested: reply.suggested ?? [] };
         } else {
           result = await askAboutIdeas(context, q);
         }

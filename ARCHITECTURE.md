@@ -37,6 +37,7 @@ AWS Accounts:
    -- Document well
    -- Allow for new modules and plugins in the site. 
    -- Allow for agents to connect via MCP
+   -- Allow an agent to do things for the user with permission (e.g. research 3 competitors and add a note to the desk): see docs/AGENTS.md
 
 
 
