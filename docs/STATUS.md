@@ -106,6 +106,7 @@ People send feedback with the round button at the bottom right (rating, topic, n
 | Adding widgets and AI tools (plugins), MCP | [PLUGINS.md](PLUGINS.md) |
 | Other design directions | [POSSIBILITIES.md](POSSIBILITIES.md) |
 | Running costs, pricing, profitability (estimate, 2026-12-10) | [COSTS_AND_PRICING.md](COSTS_AND_PRICING.md) |
+| Agent tasks: the assistant doing things (proposal) | [AGENTS.md](AGENTS.md) |
 | Frontend | `frontend/README.md`; data layer `src/lib/dataApi.ts` (local) and `src/lib/remoteApi.ts` (API) |
 | Backend | `backend/src/ideaboard_core/`: `desk_store.py` (data), `items.py` (validation), `assistant.py` (Claude loop), `assistant_store.py`, `onboarding.py` (demo idea), `plugins/`; Lambdas in `backend/functions/` |
 | Infrastructure | `infra/ideaboard_infra/` (Pulumi, Python); routes in `api.py` |
