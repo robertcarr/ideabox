@@ -1,6 +1,6 @@
 # Status: where things stand and how to pick up
 
-Last updated: **2026-12-10**. Deployed to dev from branch `feature/sketch` (AI provider switch, coach prompts, Sketch, grid snap, Ergo); not yet merged to `main`.
+Last updated: **2026-12-10**, at `cd24c77` on `main` (pushed to github.com/robertcarr/ideabox; deployed to dev as `7de2e8b`, same code).
 Update this page whenever a milestone moves or something is deployed.
 
 ## In one paragraph

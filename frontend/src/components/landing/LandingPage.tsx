@@ -134,6 +134,9 @@ export function LandingPage() {
               {brand.name} gives each idea its own desk for notes, sketches, links and to-dos, with an AI partner that helps you think it through.
             </Typography>
             <CallToAction />
+            <Typography sx={{ typography: 'handwriting', fontSize: '1.5rem', color: 'primary.dark', transform: 'rotate(-1.5deg)', transformOrigin: 'left' }}>
+              Built by dreamers, for dreamers.
+            </Typography>
           </Stack>
           <Box sx={{ flex: 1.1, width: '100%', minWidth: 0 }}>
             <HeroDesk />
