@@ -34,11 +34,36 @@ export interface DataApi {
    * without a backend: Home and the item sparkle button then answer with built-in rules instead.
    */
   askAssistant?: (question: string, about?: { ideaId: string; itemId: string }) => Promise<AssistantReply>;
+  /** The person's plan, trial and AI allowance. Absent without a backend (local use has no plans). */
+  getPlan?: () => Promise<PlanOverview>;
   /** Sends product feedback (the feedback button). */
   sendFeedback(input: FeedbackInput): Promise<void>;
   /** The person's own prompt for the AI coach: who they are, how they work, what they want. */
   getAiProfile(): Promise<AiProfile>;
   saveAiProfile(prompt: string): Promise<AiProfile>;
+}
+
+export interface PlanInfo {
+  id: 'free' | 'pro';
+  name: string;
+  blurb: string;
+  /** US dollars; 0 for free. */
+  priceMonth: number;
+  priceYear: number;
+  aiPerMonth: number;
+  aiPerDay: number;
+}
+
+export interface PlanOverview {
+  plan: PlanInfo;
+  onTrial: boolean;
+  /** When the free Pro trial ends (or ended), ISO time; null once a plan is chosen. */
+  trialEndsAt: string | null;
+  usage: { aiToday: number; aiMonth: number };
+  /** When the day's and the month's AI allowance start again, ISO times (UTC). */
+  resets: { day: string; month: string };
+  /** Every plan on offer, for comparison. */
+  plans: PlanInfo[];
 }
 
 export interface AssistantReply {

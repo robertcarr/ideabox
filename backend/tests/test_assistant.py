@@ -211,21 +211,6 @@ def test_worker_records_a_failure_without_details(worker):
     assert got["status"] == "error" and "bedrock" not in got["error"]
 
 
-@pytest.fixture
-def assistant_api(api, monkeypatch):
-    """The API with the assistant configured, and Lambda invocations captured instead of made."""
-    from ideaboard_core.config import get_settings
-
-    monkeypatch.setenv("ASSISTANT_FUNCTION", "ideaboard-test-assistant")
-    monkeypatch.setenv("AI_DAILY_QUESTIONS", "2")
-    get_settings.cache_clear()
-    invoked: list[dict] = []
-    api.get_questions.cache_clear()
-    monkeypatch.setattr(api, "get_lambda", lambda: NS(invoke=lambda **kw: invoked.append(kw)))
-    api.invoked = invoked
-    return api
-
-
 def test_api_starts_a_question_and_returns_its_answer_later(assistant_api):
     api = assistant_api
     status, body = req(api, "POST", "/assistant/questions", {"question": "What is due?"})

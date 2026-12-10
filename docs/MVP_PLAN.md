@@ -11,7 +11,7 @@ Status: agreed direction; M0 in progress. Decisions made so far are under [Decis
 
 ## 1. What the MVP is
 
-A signed-in person can create ideas, work on each one on its own desk with every widget the prototype has, share ideas with others, get AI help on the whole desk or a single item, and pay for it after a 14-day trial.
+A signed-in person can create ideas, work on each one on its own desk with every widget the prototype has, share ideas with others, get AI help on the whole desk or a single item, and pay for it after a 7-day trial.
 An admin can see how the product and the backend are doing, and can disable accounts.
 
 ### In scope
@@ -27,7 +27,7 @@ An admin can see how the product and the backend are doing, and can disable acco
 | RBAC | Users, groups, account roles, per-idea roles | CLAUDE.md |
 | Collaboration | Shared ideas update live for everyone viewing them; presence ("Dana is here") | CLAUDE.md |
 | Reminders | Emails when a reminder is due | CLAUDE.md ("reminders") |
-| Billing | 14-day free trial with no card; monthly or yearly plan through Stripe; cancel any time | CLAUDE.md |
+| Billing | 7-day free trial with no card; monthly or yearly plan through Stripe; cancel any time | CLAUDE.md |
 | Onboarding | New accounts get a "Demo" idea showing every popular widget, which they can delete | CLAUDE.md |
 | Admin | Business dashboard; widget usage; disable a user; backend performance, errors and alerts; email activity | CLAUDE.md |
 | Agents | An MCP server so outside agents can read and suggest changes to ideas, with the same permissions | ARCHITECTURE.md |
@@ -154,7 +154,7 @@ Rules:
 ### Sign-up flow
 
 1. Cognito handles sign-up and sign-in (email + password, and Google via its hosted UI).
-2. A post-confirmation trigger (`auth_triggers`) creates the user, an account with a 14-day trial, and the **Demo idea**, copied from a versioned template that grows out of the prototype's `seed.ts`.
+2. A post-confirmation trigger (`auth_triggers`) creates the user, an account with a 7-day trial, and the **Demo idea**, copied from a versioned template that grows out of the prototype's `seed.ts`.
 3. The avatar comes from the Google profile picture when there is one; otherwise the person uploads one (S3, resized).
 
 ### Admins
@@ -252,7 +252,7 @@ interface KindDefinition<T extends DeskItem> {
 
 ## 10. Billing (Stripe)
 
-- **Trial:** we track the 14-day trial ourselves (`trialEndsAt` on the account), because CLAUDE.md wants no card at sign-up.
+- **Trial:** we track the 7-day trial ourselves (`trialEndsAt` on the account), because CLAUDE.md wants no card at sign-up.
 - **Subscribing:** Stripe Checkout, choosing a monthly or yearly price. The Stripe Customer Portal handles changing plans, updating cards and cancelling ("cancel anytime").
 - **Webhooks:** the `billing` Lambda verifies signatures, is idempotent (stores processed event ids), and updates the account's plan and status from `checkout.session.completed`, `customer.subscription.*` and `invoice.payment_failed`.
 - **Entitlements** come from one function, `entitlements(account)`: AI allowance, storage, number of members. The UI reads them from `/me`, so limits show before people hit them.

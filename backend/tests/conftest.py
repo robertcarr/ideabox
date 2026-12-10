@@ -1,3 +1,5 @@
+from types import SimpleNamespace as NS
+
 import pytest
 
 from ideaboard_core.config import get_settings
@@ -57,3 +59,18 @@ def api(ddb_table, monkeypatch):
     module = importlib.reload(module)
     module.get_store.cache_clear()
     return module
+
+
+@pytest.fixture
+def assistant_api(api, monkeypatch):
+    """The API with the assistant configured, and Lambda invocations captured instead of made."""
+    from ideaboard_core.config import get_settings
+
+    monkeypatch.setenv("ASSISTANT_FUNCTION", "ideaboard-test-assistant")
+    monkeypatch.setenv("AI_DAILY_QUESTIONS", "2")
+    get_settings.cache_clear()
+    invoked: list[dict] = []
+    api.get_questions.cache_clear()
+    monkeypatch.setattr(api, "get_lambda", lambda: NS(invoke=lambda **kw: invoked.append(kw)))
+    api.invoked = invoked
+    return api
