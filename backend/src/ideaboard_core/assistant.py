@@ -1,4 +1,5 @@
-"""The assistant: Claude (on Amazon Bedrock or Anthropic's API) answering a person's questions about their ideas.
+"""The assistant: an LLM answering a person's questions about their ideas. Claude (on Amazon Bedrock
+or Anthropic's API), or any Bedrock model through the Converse API (ai_converse.py).
 
 Claude reads the person's ideas through the plugins' tools (the same ones MCP serves), always
 as that person, so it can only see what they can. For now it only reads: tools with access
@@ -170,13 +171,20 @@ def _remember_titles(tool: str, result: str, titles: dict[str, str]) -> None:
 
 
 def make_client(provider: str, *, region: str, fallback_model: str, api_key: str | None = None) -> Any:
-    """A Claude client for the configured provider:
-    - "bedrock": Amazon Bedrock's Messages endpoint, signed with the Lambda's own AWS role;
-    - "anthropic": Anthropic's API, with a key from Secrets Manager.
+    """A client for the configured provider:
+    - "bedrock-converse": any Bedrock model (e.g. Amazon Ergo) through the Converse API, signed
+      with the Lambda's own AWS role;
+    - "bedrock": Claude on Amazon Bedrock's Messages endpoint, also with the Lambda's role;
+    - "anthropic": Claude on Anthropic's API, with a key from Secrets Manager.
 
-    Both answer the same requests; only model names differ (settings). If the model declines a
-    request (a safety refusal), the middleware re-sends it once to the fallback model.
+    All answer the same requests; only model names differ (settings). For Claude, if the model
+    declines a request (a safety refusal), the middleware re-sends it once to the fallback model.
     """
+    if provider == "bedrock-converse":
+        from .ai_converse import ConverseClient
+
+        return ConverseClient(region)
+
     from anthropic import Anthropic, AnthropicBedrockMantle, BetaRefusalFallbackMiddleware
 
     middleware = [BetaRefusalFallbackMiddleware([{"model": fallback_model}])]
@@ -186,7 +194,7 @@ def make_client(provider: str, *, region: str, fallback_model: str, api_key: str
         return Anthropic(api_key=api_key, timeout=60.0, max_retries=2, middleware=middleware)
     if provider == "bedrock":
         return AnthropicBedrockMantle(aws_region=region, timeout=60.0, max_retries=2, middleware=middleware)
-    raise ValueError(f"Unknown AI provider {provider!r}; use 'bedrock' or 'anthropic'.")
+    raise ValueError(f"Unknown AI provider {provider!r}; use 'bedrock-converse', 'bedrock' or 'anthropic'.")
 
 
 def read_api_key(secret_id: str) -> str:

@@ -15,7 +15,7 @@ That rule is enforced in three places:
 | DynamoDB table `ideaboard-dev` | Single table with GSI1, GSI2 and TTL; on-demand; point-in-time recovery |
 | Cognito user pool, web client, managed-login domain and branding, `platform-admins` group | Email sign-in; PKCE client; Google sign-in once configured; the sign-in pages' style is code (see *Sign-in page style*) |
 | Lambda layer `ideaboard-dev-core` and function `ideaboard-dev-api` | Python 3.12, arm64, X-Ray tracing, JSON logs; the API |
-| Lambda function `ideaboard-dev-assistant` | Answers assistant questions with Claude on Bedrock (2-minute timeout); started only by the API |
+| Lambda function `ideaboard-dev-assistant` | Answers assistant questions with the configured model, Amazon Ergo 1.0 on Bedrock for now (2-minute timeout); started only by the API |
 | API Gateway HTTP API | `GET /health` is public; every other route (`/me`, `/dashboard`, ideas, items, moves, assistant questions) needs a Cognito JWT; CORS for the app and `localhost:5173`; throttling; access logs. The route list is `ROUTES` in `infra/ideaboard_infra/api.py` |
 | Amplify app `ideaboard-dev-web`, branch `dev` | SPA hosting with security headers (HSTS, CSP, no framing) |
 
@@ -86,21 +86,24 @@ Their style is code: `infra/ideaboard_infra/login_branding/`.
 - `cognito_default_settings.json` is Cognito's own full default style, read back with `aws cognito-idp describe-managed-login-branding-by-client --return-merged-resources`. Changes are overrides on it, and an override for a key it lacks fails the build, because Cognito silently ignores unknown keys.
 - Cognito rules: logos at most 4:1 wide, at most 2 MB per request. Changing the style replaces it (delete first), so the pages show Cognito's default look for a second or two during a deploy.
 
-## The AI assistant (Claude)
+## The AI assistant
 
-The assistant reaches Claude through one of two providers, chosen with `ideaboard:aiProvider`:
+The assistant's model comes from one of three providers, chosen with `ideaboard:aiProvider` (and `ideaboard:aiModel` for a model other than the provider's default):
 
 | Provider | `aiProvider` | Default models | Needs |
 |---|---|---|---|
-| Amazon Bedrock | `bedrock` (default) | `anthropic.claude-haiku-5-5`, fallback `anthropic.claude-sonnet-5-5` | Anthropic models enabled in Bedrock for the account (Bedrock console › Model access; AWS may review the account first) |
+| Any Bedrock model, through the Converse API | `bedrock-converse` (default) | `us.amazon.ergo-1.0` (Amazon Ergo 1.0, US inference profile), no fallback | Nothing for Amazon models. The assistant may call only the configured model (`converse_resources` in `infra/ideaboard_infra/api.py`). The model must support tool use |
+| Claude on Amazon Bedrock | `bedrock` | `anthropic.claude-haiku-5-5`, fallback `anthropic.claude-sonnet-5-5` | Anthropic models enabled in Bedrock for the account (Bedrock console › Model access; AWS may review the account first) |
 | Anthropic's API | `anthropic` | `claude-haiku-5-5`, fallback `claude-sonnet-5-5` | An API key from the Anthropic Console, stored in Secrets Manager (below) |
 
 Switch, then deploy (`deploy.sh preview`, then `up`):
 
 ```bash
 cd infra
-PULUMI_BACKEND_URL=s3://ideaboard-pulumi-state-476474658599 pulumi config set ideaboard:aiProvider anthropic --stack dev
+PULUMI_BACKEND_URL=s3://ideaboard-pulumi-state-476474658599 pulumi config set ideaboard:aiProvider anthropic --stack dev   # or bedrock, once Claude is enabled
 ```
+
+With `bedrock-converse`, Claude-only features are dropped: prompt caching hints, effort and the refusal fallback (`backend/src/ideaboard_core/ai_converse.py`).
 
 **The Anthropic API key** lives only in the secret `ideaboard-dev/anthropic-api-key` (created empty by the stack, encrypted with the stage key, readable only by the assistant Lambda). Put it in yourself, so it never passes through code, chat, config or Pulumi state:
 

@@ -9,7 +9,10 @@ LOCAL_DEV_ORIGIN = "http://localhost:5173"
 
 
 # (model, fallback model) per provider: Bedrock prefixes Anthropic's model names with "anthropic.".
+# For now the default is Amazon Ergo on Bedrock (Converse API), while Claude on Bedrock awaits AWS's review.
+DEFAULT_AI_PROVIDER = "bedrock-converse"
 AI_MODELS = {
+    "bedrock-converse": ("us.amazon.ergo-1.0", "us.amazon.ergo-1.0"),
     "bedrock": ("anthropic.claude-haiku-5-5", "anthropic.claude-sonnet-5-5"),
     "anthropic": ("claude-haiku-5-5", "claude-sonnet-5-5"),
 }
@@ -26,7 +29,7 @@ class Settings:
     app_name: str = "Ideaboard"
     # The assistant: which provider serves Claude ("bedrock" or "anthropic"), and which models.
     # Empty model names mean that provider's defaults (AI_MODELS); names differ by provider.
-    ai_provider: str = "bedrock"
+    ai_provider: str = DEFAULT_AI_PROVIDER
     ai_model: str = ""
     ai_fallback_model: str = ""
     ai_daily_questions: int = 50

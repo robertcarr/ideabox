@@ -6,7 +6,7 @@ Update this page whenever a milestone moves or something is deployed.
 ## In one paragraph
 
 The Desk prototype became a deployed app on the dev AWS account.
-Ideas and desk items are saved on the server once someone signs in (M1), the sign-in pages are branded, ideas have a description and priority, desk cards roll up to their essentials and can be colored, there is a Sketch item for drawings and simple diagrams, the desk can snap items to its grid, and Home's assistant answers questions with Claude Haiku 5.5 on Amazon Bedrock (first slice of M4).
+Ideas and desk items are saved on the server once someone signs in (M1), the sign-in pages are branded, ideas have a description and priority, desk cards roll up to their essentials and can be colored, there is a Sketch item for drawings and simple diagrams, the desk can snap items to its grid, and Home's assistant answers questions with Amazon Ergo 1.0 on Bedrock for now (D12; Claude once AWS enables it), the first slice of M4.
 Nobody has signed in on dev yet, and Claude has not answered a real question yet: those two checks are the next thing to do.
 
 ## Milestones
@@ -20,13 +20,11 @@ Nobody has signed in on dev yet, and Claude has not answered a real question yet
 | M4 AI | First slice deployed (Home assistant on Claude). Next: suggestions, desk assistant and item analysis on Claude |
 | M5 Subscriptions, M6 Admin, M7 Launch | Not started |
 
-Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decisions D1–D10 are in its *Decisions* table.
+Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decisions D1–D12 are in its *Decisions* table.
 
 ## Waiting on the user
 
-1. **Get the assistant answering**, either way:
-   - Bedrock: AWS is reviewing the account before enabling Anthropic models (as of 2026-12-10). Nothing to redeploy once approved.
-   - Or switch to Anthropic's API now: create a key in the Anthropic Console, store it with the command in [DEPLOY.md](DEPLOY.md) (*The AI assistant*), set `ideaboard:aiProvider` to `anthropic`, and deploy.
+1. **Claude, when wanted:** the assistant runs on Amazon Ergo for now (D12). AWS is reviewing the account before enabling Anthropic models on Bedrock (as of 2026-12-10); once approved, set `ideaboard:aiProvider` to `bedrock` and deploy. Or use Anthropic's API (key command in [DEPLOY.md](DEPLOY.md), *The AI assistant*).
 2. **Sign in on dev** (https://dev.dfrrn4m9hdfjd.amplifyapp.com) and check: the *Demo: Solar backpack* idea appears; edits, description, priority and rolling up survive a reload; deleting an idea works.
 3. **Ask Home's assistant a real question** (e.g. "What's due this week?"). If it fails, read the assistant's log (below).
 4. Optional: a Google Cloud OAuth client for Google sign-in ([DEPLOY.md](DEPLOY.md), *Google sign-in*).
@@ -45,7 +43,7 @@ Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decis
 | Lambdas | `ideaboard-dev-api`, `ideaboard-dev-assistant` (`mcp` is built, not deployed) |
 | Logs | CloudWatch `/aws/lambda/ideaboard-dev-api`, `/aws/lambda/ideaboard-dev-assistant`, `/aws/apigateway/ideaboard-dev-http` |
 | Pulumi | stack `dev`; state `s3://ideaboard-pulumi-state-476474658599`; secrets `alias/ideaboard-pulumi-secrets`. Scripts set `PULUMI_BACKEND_URL` themselves |
-| AI | Provider `bedrock` (or `anthropic`: `ideaboard:aiProvider`); Claude Haiku 5.5 with Sonnet 5.5 as fallback; 50 questions per person per day. Anthropic API key secret `ideaboard-dev/anthropic-api-key`. Leader prompt: `scripts/set_leader_prompt.sh` |
+| AI | Provider `bedrock-converse` with Amazon Ergo 1.0 (`us.amazon.ergo-1.0`) for now; or `bedrock` / `anthropic` for Claude Haiku 5.5 with Sonnet 5.5 as fallback (`ideaboard:aiProvider`); 50 questions per person per day. Anthropic API key secret `ideaboard-dev/anthropic-api-key`. Leader prompt: `scripts/set_leader_prompt.sh` |
 | Product name | `Ideaboard`, a setting everywhere (D6): `VITE_APP_NAME`, `APP_NAME`, `ideaboard:appName` |
 
 ## How to resume

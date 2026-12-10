@@ -107,7 +107,7 @@ def create_api(
     )
     model, fallback_model = s.models
 
-    # Answers questions with Claude (Bedrock or Anthropic's API); started by the API, never called directly.
+    # Answers questions with the configured model; started by the API, never called directly.
     assistant = _function(
         s,
         "assistant",
@@ -122,6 +122,12 @@ def create_api(
                 "Resource": f"arn:aws:bedrock-mantle:{s.region}:{s.account_id}:*",
             },
             {"Effect": "Allow", "Action": ["secretsmanager:GetSecretValue"], "Resource": ai_api_key_secret.arn},
+            # Bedrock's Converse API: only the configured models (and the regions their inference profile routes to).
+            {
+                "Effect": "Allow",
+                "Action": ["bedrock:InvokeModel"],
+                "Resource": converse_resources(s.region, s.account_id, {model, fallback_model}),
+            },
         ],
         env={
             **common_env,
@@ -245,6 +251,27 @@ def create_api(
     )
 
     return Api(url=http.api_endpoint, function=function, layer=layer, ai_api_key_secret=ai_api_key_secret)
+
+
+# Cross-region inference profile ids start with a geography, e.g. "us.amazon.ergo-1.0".
+_PROFILE_PREFIXES = ("us.", "eu.", "apac.", "jp.", "au.", "ca.", "global.")
+
+
+def converse_resources(region: str, account_id: str, models: set[str]) -> list[str]:
+    """What InvokeModel must allow for these model ids: an inference profile and the model it runs
+    in each region it routes to, or a model called directly in this region."""
+    resources: set[str] = set()
+    for m in models:
+        prefix = next((p for p in _PROFILE_PREFIXES if m.startswith(p)), None)
+        if prefix:
+            base = m[len(prefix) :]
+            resources.add(f"arn:aws:bedrock:{region}:{account_id}:inference-profile/{m}")
+            resources.add(f"arn:aws:bedrock:*::foundation-model/{base}")
+            if prefix == "global.":
+                resources.add(f"arn:aws:bedrock:::foundation-model/{base}")
+        else:
+            resources.add(f"arn:aws:bedrock:{region}::foundation-model/{m}")
+    return sorted(resources)
 
 
 def _function(

@@ -5,11 +5,13 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 DEFAULT_APP_NAME = "Ideaboard"
-# Claude on Amazon Bedrock. The model is a setting: Haiku 5.5 for now; if it declines a
-# question (a safety refusal), the same request is retried once on the fallback model.
-# Model names differ by provider: Bedrock prefixes them with "anthropic.".
-DEFAULT_AI_PROVIDER = "bedrock"
+# The provider and model are settings. For now: Amazon Ergo 1.0 on Bedrock, through the Converse
+# API (its US cross-region inference profile), while Claude on Bedrock waits on AWS's account review.
+# For Claude, a declined question (a safety refusal) is retried once on the fallback model; Converse
+# has no such fallback, so its fallback is the same model. Model names differ by provider.
+DEFAULT_AI_PROVIDER = "bedrock-converse"
 DEFAULT_AI_MODELS = {
+    "bedrock-converse": ("us.amazon.ergo-1.0", "us.amazon.ergo-1.0"),
     "bedrock": ("anthropic.claude-haiku-5-5", "anthropic.claude-sonnet-5-5"),
     "anthropic": ("claude-haiku-5-5", "claude-sonnet-5-5"),
 }

@@ -4,7 +4,7 @@ import pulumi
 import pulumi_aws as aws
 
 from ideaboard_infra.guard import assert_account
-from ideaboard_infra.settings import Settings
+from ideaboard_infra.settings import DEFAULT_AI_PROVIDER, Settings
 from ideaboard_infra.stack import build
 
 config = pulumi.Config("ideaboard")
@@ -21,7 +21,7 @@ settings = Settings(
     google_client_id=config.get("googleClientId"),
     google_client_secret=config.get_secret("googleClientSecret"),
     app_name=config.get("appName") or "Ideaboard",
-    ai_provider=config.get("aiProvider") or "bedrock",
+    ai_provider=config.get("aiProvider") or DEFAULT_AI_PROVIDER,
     ai_model=config.get("aiModel") or "",
     ai_fallback_model=config.get("aiFallbackModel") or "",
     ai_daily_questions=config.get_int("aiDailyQuestions") or 50,
