@@ -23,7 +23,7 @@ Ideaboard is a SaaS website for individuals and groups to collect, organize, doc
     - Accounts can invite others into their account with read-only or edit permissions. They can revoke access anytime.
 
 -- Subscriptions
-    - Users can sign-up and try FREE for 14-days, no credit card needed.
+    - Users can sign-up and try FREE for 7-days, no credit card needed.
     - We offer monthly or yearly subscriptions.
     - Cancel anytime
  

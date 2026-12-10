@@ -18,7 +18,8 @@ The deployed assistant has answered a test question with Ergo (2026-12-10). Nobo
 | M2 Files, images, links | Not started. Folder files still live in the browser (IndexedDB); images are stored inside items (350 KB cap per item) |
 | M3 Accounts, sharing, live updates | Not started |
 | M4 AI | First slice deployed (Home assistant on Claude). Next: suggestions, desk assistant and item analysis on Claude |
-| M5 Subscriptions, M6 Admin, M7 Launch | Not started |
+| M5 Subscriptions | Started: Free and Pro plans with AI allowances, a 7-day Pro trial, Plan & usage screen, `scripts/set_plan.sh` ([DEPLOY.md](DEPLOY.md), *Plans and AI allowances*). Open: payment (Stripe) |
+| M6 Admin, M7 Launch | Not started |
 
 Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decisions D1–D12 are in its *Decisions* table.
 

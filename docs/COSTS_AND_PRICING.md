@@ -60,7 +60,7 @@ Push yearly billing: it roughly halves the card-fee share and reduces cancellati
 - **A living takes volume.** For example, 500 paying users at $12 is about $6,000 a month in revenue. Getting there is a funnel problem:
   - Trials that don't ask for a card are often said to convert at around 5 to 15% (benchmarks vary widely). That means 3,000 to 10,000 trial sign-ups for 500 paying users.
   - Prosumer tools often lose 3 to 8% of subscribers a month. At 5%, staying at 500 users takes about 25 new paying users a month.
-- **Free trials cost little:** a 14-day trial user asking 50 questions costs about $0.50 on Ergo, or $0.06 on Haiku.
+- **Free trials cost little:** a 7-day trial user asking 50 questions costs about $0.50 on Ergo, or $0.06 on Haiku.
 
 ## What to do to protect the margin
 

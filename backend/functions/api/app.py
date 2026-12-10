@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from ideaboard_core import __version__
 from ideaboard_core.ai_prompts import MAX_PERSONAL_PROMPT, PromptStore
-from ideaboard_core.assistant_store import MAX_QUESTION, AssistantStore, DailyLimitReached
+from ideaboard_core.assistant_store import MAX_QUESTION, AssistantStore
 from ideaboard_core.auth import principal_from_event
 from ideaboard_core.config import get_settings
 from ideaboard_core.desk_store import MAX_DESCRIPTION, DeskStore, VersionConflict
@@ -26,6 +26,7 @@ from ideaboard_core.feedback_store import MAX_MESSAGE, FeedbackLimitReached, Fee
 from ideaboard_core.http import ApiError, create_router
 from ideaboard_core.items import ItemError
 from ideaboard_core.onboarding import ensure_onboarded
+from ideaboard_core.plans import PLANS, AiLimitReached, PlanStore
 from ideaboard_core.plugins import default_registry
 from ideaboard_core.repository import NotFound
 
@@ -44,6 +45,11 @@ def get_store() -> DeskStore:
 @lru_cache(maxsize=1)
 def get_questions() -> AssistantStore:
     return AssistantStore(get_settings().table_name)
+
+
+@lru_cache(maxsize=1)
+def get_plans() -> PlanStore:
+    return PlanStore(get_settings().table_name)
 
 
 @lru_cache(maxsize=1)
@@ -334,13 +340,10 @@ def ask_question() -> Response:
     if about and not any(i["id"] == about["itemId"] for i in get_store().list_items(user, about["ideaId"])):
         raise NotFound("No such item.")  # someone else's idea looks exactly like a missing one
     try:
-        get_questions().take_daily_slot(user, settings.ai_daily_questions)
-    except DailyLimitReached as err:
-        raise ApiError(
-            HTTPStatus.TOO_MANY_REQUESTS,
-            "daily_limit",
-            f"You have asked {settings.ai_daily_questions} questions today, the daily limit. Ask again tomorrow.",
-        ) from err
+        get_plans().take_ai_slot(user, safety_daily_cap=settings.ai_daily_questions)
+    except AiLimitReached as err:
+        code = "daily_limit" if err.period == "day" else "monthly_limit"
+        raise ApiError(HTTPStatus.TOO_MANY_REQUESTS, code, _limit_message(user, err)) from err
     question = get_questions().create(user, body.question, about=about)
     get_lambda().invoke(
         FunctionName=settings.assistant_function,
@@ -348,6 +351,28 @@ def ask_question() -> Response:
         Payload=json.dumps({"userId": user, "questionId": question["id"]}).encode(),
     )
     return _json(HTTPStatus.ACCEPTED, {"question": question})
+
+
+def _limit_message(user: str, err: AiLimitReached) -> str:
+    """What to say when the AI allowance is used up, with the way forward for the person's plan."""
+    plan = get_plans().subscription(user)["plan"]
+    if err.period == "day":
+        return f"You have used today's {err.limit} AI questions. You can ask more tomorrow."
+    upgrade = (
+        f" Pro includes {PLANS['pro'].ai_per_month} a month; see Plan & usage in your account menu."
+        if plan.id == "free"
+        else ""
+    )
+    return (
+        f"You have used this month's {err.limit} AI questions on the {plan.name} plan.{upgrade} They renew on the 1st."
+    )
+
+
+@app.get("/me/plan")
+@tracer.capture_method
+def get_plan() -> dict[str, Any]:
+    """The person's plan, trial, AI allowance and use, and the plans on offer."""
+    return {"plan": get_plans().overview(_user(), safety_daily_cap=get_settings().ai_daily_questions)}
 
 
 @app.get("/assistant/questions/<question_id>")

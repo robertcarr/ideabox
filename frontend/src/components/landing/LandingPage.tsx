@@ -9,6 +9,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { landing } from '../../theme/tokens';
 import { HeroDesk } from './HeroDesk';
 import { brand } from '../../config/brand';
+import { TRIAL_DAYS } from '../../config/plans';
 
 const FEATURES: { icon: ReactNode; title: string; body: string }[] = [
   {
@@ -66,7 +67,7 @@ function CallToAction({ align = 'flex-start', onDark = false }: { align?: 'flex-
         ) : (
           <>
             <Button variant="contained" size="large" onClick={() => signIn()}>
-              Start free for 14 days
+              Start free for {TRIAL_DAYS} days
             </Button>
             {googleEnabled && (
               <Button

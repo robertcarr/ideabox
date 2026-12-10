@@ -132,7 +132,7 @@ describe('AuthGate', () => {
 
     await user.click(screen.getAllByRole('button', { name: 'Continue with Google' })[0]);
     expect(manager.signinRedirect).toHaveBeenCalledWith({ extraQueryParams: { identity_provider: 'Google' } });
-    await user.click(screen.getAllByRole('button', { name: 'Start free for 14 days' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Start free for 7 days' })[0]);
     expect(manager.signinRedirect).toHaveBeenLastCalledWith(undefined);
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(manager.signinRedirect).toHaveBeenCalledTimes(3);

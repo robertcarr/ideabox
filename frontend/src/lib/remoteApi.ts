@@ -7,7 +7,7 @@
  * so a fast typist never races their own previous save.
  */
 import type { AiProfile } from './api';
-import type { AssistantReply, DataApi, Dashboard } from './dataApi';
+import type { AssistantReply, DataApi, Dashboard, PlanOverview } from './dataApi';
 import type { ApiClient } from './http';
 import type { DeskItem, ID, Idea } from './types';
 
@@ -93,6 +93,7 @@ export function createRemoteApi(request: ApiClient): DataApi {
       if (q.status === 'error' || !q.answer) throw new Error(q.error ?? 'The assistant could not answer just now. Please try again.');
       return q.answer;
     },
+    getPlan: async () => (await request<{ plan: PlanOverview }>('/me/plan')).plan,
     getAiProfile: async () => (await request<{ aiProfile: AiProfile }>('/me/ai-profile')).aiProfile,
     saveAiProfile: async (prompt) => (await request<{ aiProfile: AiProfile }>('/me/ai-profile', json('PUT', { prompt }))).aiProfile,
     sendFeedback: async (input) => {

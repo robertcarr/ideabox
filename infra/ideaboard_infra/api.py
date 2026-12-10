@@ -33,6 +33,7 @@ ROUTES: list[tuple[str, bool]] = [
     ("POST /feedback", True),
     ("GET /me/ai-profile", True),
     ("PUT /me/ai-profile", True),
+    ("GET /me/plan", True),
     ("POST /assistant/questions", True),
     ("GET /assistant/questions/{questionId}", True),
 ]

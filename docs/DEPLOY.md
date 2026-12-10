@@ -78,6 +78,23 @@ cd .. && scripts/deploy.sh preview && scripts/deploy.sh up
 
 The secret is stored in `infra/Pulumi.dev.yaml` only as KMS-encrypted ciphertext (`alias/ideaboard-pulumi-secrets`). **Production** has its own Cognito domain, so it needs its own redirect URI (or its own client); publishing the consent screen out of *Testing* needs a privacy policy, terms, and ideally a custom auth domain.
 
+## Plans and AI allowances
+
+Plans live in `backend/src/ideaboard_core/plans.py` (`PLANS`, `TRIAL_DAYS`); change the numbers there and deploy.
+
+| Plan | AI questions | Price shown |
+|---|---|---|
+| Free | 30 a month, up to 5 a day | free |
+| Pro | 600 a month, up to 50 a day | US$12 a month or US$120 a year |
+| Trial | Pro, for 7 days from the first sign-in, no card | |
+
+`ideaboard:aiDailyQuestions` (default 50) caps every plan's day on top of that. People see their plan and use under *Plan & usage* in the account menu, and Home shows how many questions are left. **Online payment is not built yet** (Stripe, M5): until then, set someone's plan by hand:
+
+```bash
+AWS_PROFILE=ideabox-dev scripts/set_plan.sh show  person@example.com
+AWS_PROFILE=ideabox-dev scripts/set_plan.sh pro   person@example.com   # or: free, trial (back to the trial rule)
+```
+
 ## Making someone a platform admin
 
 ```bash

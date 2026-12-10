@@ -2,6 +2,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import { Alert, Box, Button, Chip, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState, type FormEvent } from 'react';
 import type { DashboardData } from '../../hooks/useDashboard';
+import { useAiAllowance } from '../../hooks/useAiAllowance';
 import { useHomeAssistant } from '../../hooks/useHomeAssistant';
 import { HOME_PROMPTS } from '../../lib/homeAssistant';
 import type { ID } from '../../lib/types';
@@ -17,6 +18,7 @@ interface Props {
 /** Ask the assistant about any or all of your ideas. It reads; it does not change anything. */
 export function HomeAssistant({ data, featuredIdea, onOpenIdea }: Props) {
   const assistant = useHomeAssistant(data);
+  const allowance = useAiAllowance(assistant.answer ?? assistant.error);
   const [prompt, setPrompt] = useState('');
   const [coachOpen, setCoachOpen] = useState(false);
   const titles = new Map(data.ideas.map((i) => [i.id, i.title || 'Untitled idea']));
@@ -42,6 +44,12 @@ export function HomeAssistant({ data, featuredIdea, onOpenIdea }: Props) {
           )}
         </Stack>
         {assistant.usesAi && <AiCoachSettings open={coachOpen} onClose={() => setCoachOpen(false)} />}
+        {allowance && (
+          <Typography variant="body2" color={allowance.left === 0 ? 'error' : 'text.secondary'} sx={{ mt: -1 }}>
+            {allowance.left} of {allowance.perMonth} AI questions left this month on {allowance.planName}
+            {allowance.onTrial ? ' (free trial)' : ''}. See Plan & usage in your account menu.
+          </Typography>
+        )}
 
         <Stack component="form" direction={{ xs: 'column', sm: 'row' }} spacing={1} onSubmit={submit} sx={{ alignItems: { sm: 'flex-start' } }}>
           <TextField
