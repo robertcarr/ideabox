@@ -39,6 +39,16 @@ DEMO_SKETCH_SHAPES: list[dict[str, Any]] = [
 ]
 
 
+# Same steps as the local demo (frontend/src/lib/seed.ts).
+DEMO_GOAL_STEPS = [
+    {"id": "g1", "text": "Sketch the panel mount", "done": True},
+    {"id": "g2", "text": "Sew a test lid pocket", "done": True},
+    {"id": "g3", "text": "Wire the battery and USB port", "done": False},
+    {"id": "g4", "text": "Field test on a day hike", "done": False},
+    {"id": "g5", "text": "Fix what broke", "done": False},
+]
+
+
 def demo_items(app_name: str, now: datetime | None = None) -> list[dict[str, Any]]:
     """The demo desk, in creation order. A `"@collection"` containerId refers to the desk folder below."""
     now = now or datetime.now(UTC)
@@ -88,7 +98,16 @@ def demo_items(app_name: str, now: datetime | None = None) -> list[dict[str, Any
                 {"id": "t3", "text": "Ask Dana about fabric samples", "done": True, "due": _day(today, 6)},
             ],
         },
-        {"kind": "goal", "accent": "green", "x": 340, "y": 400, "title": "Working prototype", "done": 2, "total": 5},
+        {
+            "kind": "goal",
+            "accent": "green",
+            "x": 100,
+            "y": 420,
+            "title": "Working prototype",
+            "steps": DEMO_GOAL_STEPS,
+            "done": 2,
+            "total": 5,
+        },
         {
             "kind": "reminder",
             "accent": "red",
@@ -130,7 +149,7 @@ def demo_items(app_name: str, now: datetime | None = None) -> list[dict[str, Any
             "kind": "folder",
             "accent": "blue",
             "x": 100,
-            "y": 560,
+            "y": 820,
             "title": "Research",
             "entries": [
                 {

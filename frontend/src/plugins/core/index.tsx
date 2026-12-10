@@ -20,6 +20,7 @@ import { LinkBody } from '../../components/items/LinkBody';
 import { EmbedBody, SheetBody } from '../../components/items/SheetBodies';
 import { parseGoogleSheetsUrl } from '../../lib/embed';
 import { treeToText } from '../../lib/folders';
+import { goalSteps, newStep } from '../../lib/goal';
 import { isLikelyUrl, normalizeUrl } from '../../lib/links';
 import { emptyGrid, parseTabular, sheetToText } from '../../lib/sheet';
 import { htmlToText } from '../../lib/text';
@@ -121,12 +122,19 @@ const goal: KindDefinition<'goal'> = {
   icon: FlagIcon,
   width: desk.itemWidth.goal,
   summary: (i) => i.title,
-  toText: (i) => i.title,
-  essentials: (i) => [`${i.done} of ${i.total} done (${i.total ? Math.round((i.done / i.total) * 100) : 0}%)`],
-  estimateHeight: () => 150,
+  toText: (i) => [i.title, ...goalSteps(i).map((s) => `${s.done ? '[x]' : '[ ]'} ${s.text || 'Unnamed step'}`)].join('\n'),
+  essentials: (i) => {
+    const steps = goalSteps(i);
+    if (!steps.length) return ['No steps yet'];
+    const done = steps.filter((s) => s.done).length;
+    const next = steps.find((s) => !s.done && s.text.trim());
+    return [`${done} of ${steps.length} done (${Math.round((done / steps.length) * 100)}%)`, ...(next ? [`Next: ${excerpt(next.text, 40)}`] : [])];
+  },
+  estimateHeight: (i) => 140 + goalSteps(i).length * 40,
   layoutOrder: 30,
   Body: GoalBody,
-  create: () => ({ kind: 'goal', title: '', done: 0, total: 3 }),
+  // A new goal starts with one empty step, ready to name.
+  create: () => ({ kind: 'goal', title: '', steps: [newStep()], done: 0, total: 1 }),
   toolbar: { label: 'Add goal', order: 40 },
 };
 

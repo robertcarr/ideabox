@@ -47,7 +47,7 @@ def test_validates_content_and_ignores_platform_fields():
     [
         {"kind": "sticky", "text": "x", "color": "purple"},  # not a sticky colour
         {"kind": "sticky", "text": "x", "evil": "<script>"},  # unknown field
-        {"kind": "goal", "title": "x", "total": 0},  # out of range
+        {"kind": "goal", "title": "x", "total": -1},  # out of range
         {"kind": "sticky", "text": "x" * 6000},  # too long
     ],
 )
@@ -81,3 +81,26 @@ def test_item_text_is_plain_and_skips_platform_fields_and_binaries():
     assert item_text(todos, ("title", "todos")) == "Do · Order panel"
     image = {"kind": "image", "src": "data:image/png;base64,AAAA", "alt": "Sketch", "caption": ""}
     assert item_text(image, ("alt", "caption")) == "Sketch"
+
+
+def test_goals_have_named_steps_that_the_ai_reads():
+    from ideaboard_core.plugins.core import _item_details, item_text
+
+    reg = default_registry()
+    goal = {
+        "kind": "goal",
+        "title": "Prototype",
+        "steps": [{"id": "a", "text": "Sew a pocket", "done": True}, {"id": "b", "text": "Wire it", "done": False}],
+        "done": 1,
+        "total": 2,
+    }
+    assert reg.validate_item(goal).steps[0].text == "Sew a pocket"
+    assert item_text(goal, ("title", "steps")) == "Prototype · Sew a pocket · Wire it"
+    assert _item_details(goal)["steps"] == [{"text": "Sew a pocket", "done": True}, {"text": "Wire it", "done": False}]
+    # Goals saved before steps existed still validate, and an empty goal is allowed.
+    assert reg.validate_item({"kind": "goal", "title": "Old", "done": 2, "total": 5}).steps is None
+    assert reg.validate_item({"kind": "goal", "title": "Empty", "steps": [], "done": 0, "total": 0}).total == 0
+    with pytest.raises(ValueError):
+        reg.validate_item(
+            {"kind": "goal", "title": "x", "steps": [{"id": "a", "text": "t", "done": True, "color": "red"}]}
+        )

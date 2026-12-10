@@ -16,7 +16,7 @@ describe('feedback', () => {
     render(<App />);
     await screen.findByRole('region', { name: 'Desk for Solar backpack' });
     await user.click(screen.getByRole('button', { name: 'Send feedback' }));
-    const dialog = screen.getByRole('dialog', { name: 'Send feedback' });
+    const dialog = await screen.findByRole('dialog', { name: 'Send feedback' });
 
     await user.click(within(dialog).getByRole('button', { name: 'Send feedback' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Choose a rating');
@@ -34,7 +34,7 @@ describe('feedback', () => {
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'Send feedback' }));
-    expect(screen.getByRole('dialog', { name: 'Send feedback' })).toBeInTheDocument(); // a fresh form
+    expect(await screen.findByRole('dialog', { name: 'Send feedback' })).toBeInTheDocument(); // a fresh form
   });
 
   it('shows why feedback could not be sent and keeps what was written', async () => {
