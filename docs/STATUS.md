@@ -13,7 +13,7 @@ The deployed assistant has answered a test question with Ergo (2026-12-10). Nobo
 
 | Milestone | State |
 |---|---|
-| M0 Foundations | Deployed. Open: Google sign-in (needs a Google Cloud OAuth client) |
+| M0 Foundations | Deployed, Google sign-in included (2026-12-10; consent screen in Testing, so only listed test users can use it) |
 | M1 Ideas and desk on the server | Deployed. Open: a signed-in check on dev; e2e for dragging images into and out of file folders |
 | M2 Files, images, links | Not started. Folder files still live in the browser (IndexedDB); images are stored inside items (350 KB cap per item) |
 | M3 Accounts, sharing, live updates | Not started |
@@ -27,7 +27,7 @@ Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decis
 1. **Claude, when wanted:** the assistant runs on Amazon Ergo for now (D12). AWS is reviewing the account before enabling Anthropic models on Bedrock (as of 2026-12-10); once approved, set `ideaboard:aiProvider` to `bedrock` and deploy. Or use Anthropic's API (key command in [DEPLOY.md](DEPLOY.md), *The AI assistant*).
 2. **Sign in on dev** (https://dev.dfrrn4m9hdfjd.amplifyapp.com) and check: the *Demo: Solar backpack* idea appears; edits, description, priority and rolling up survive a reload; deleting an idea works.
 3. **Ask Home's assistant a real question** (e.g. "What's due this week?"). If it fails, read the assistant's log (below).
-4. Optional: a Google Cloud OAuth client for Google sign-in ([DEPLOY.md](DEPLOY.md), *Google sign-in*).
+4. Try **Continue with Google** on dev with an account listed as a test user in the Google consent screen ([DEPLOY.md](DEPLOY.md), *Google sign-in*).
 
 ## Environment
 

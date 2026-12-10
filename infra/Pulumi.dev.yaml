@@ -14,5 +14,9 @@ config:
   # Google sign-in: set both to enable it (the secret with --secret):
   #   pulumi config set ideaboard:googleClientId <id>
   #   pulumi config set --secret ideaboard:googleClientSecret <secret>
+
+  ideaboard:googleClientId: 202310758758-svvn8q4q70nidq69qvdgmoasplcj0ugo.apps.googleusercontent.com
+  ideaboard:googleClientSecret:
+    secure: v1:JQ7bWzRWQWP6GJf9:8ix4KJbp1iCvy3xQV/rJ6/uZzespn42B27BrDnqlWjeTqQ1iJ44LMkpzBj36VpvQ67tW
 secretsprovider: awskms://alias/ideaboard-pulumi-secrets?region=us-west-2
 encryptedkey: AQICAHgRnZZEmNFthQpE3lZWdVUIbFAaAL1L+eZdBgE7NJPfUQERBm9Z54/+kmsSDViUEPcaAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMpfHJgjV9MFQhryX5AgEQgDt/GMkYOE5EdSKxo1XOKw+mv1XdgkOEJGFBSaIXhLqljHALZkq37Bn2xGgf3Ik/Nvb1k9lS5hmg0yhQEA==
