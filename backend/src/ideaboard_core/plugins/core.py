@@ -130,6 +130,7 @@ BASE_FIELDS = {
     "containerId",
     "collapsed",
     "accent",
+    "width",
 }
 
 _TAGS = re.compile(r"<[^>]+>")

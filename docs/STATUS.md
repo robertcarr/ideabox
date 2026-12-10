@@ -82,6 +82,7 @@ AWS_PROFILE=ideabox-dev aws logs tail /aws/lambda/ideaboard-dev-assistant --sinc
 ## Desk placement
 
 - **Toolbar gutter:** no item is placed left of `desk.toolbarGutter` (84 px), so the toolbar floating over the desk's left edge never hides a handle. Items saved further left are shown at the gutter and saved there when next moved (`clampToDesk` in `frontend/src/hooks/useDesk.ts`).
+- **Resizing:** drag a card's right edge, or focus that edge and use Left/Right (Shift for bigger steps, Home to reset); "Reset width" is in the ⋯ menu. Saved as the item's `width` (160 to 1200 px; on the grid when snapping). Long to-dos also wrap now instead of being cut off.
 - **Snap to grid:** the grid button at the bottom of the desk toolbar. When on, dragging, arrow keys (one grid square, four with Shift) and new items line up with the desk's dots. Remembered per browser (`ideaboard:v1:gridSnap`); turning it on does not move existing items.
 
 ## Product feedback

@@ -67,6 +67,7 @@ export function pasteParsers(): NonNullable<KindDefinition['fromPaste']>[] {
 }
 
 /** Width of an item on the desk (unknown kinds get a sensible default). */
-export function widthOf(item: Pick<DeskItem, 'kind'>): number {
-  return findKind(item.kind)?.width ?? 300;
+/** An item's width on the desk: the one the person resized it to, or its kind's. */
+export function widthOf(item: Pick<DeskItem, 'kind'> & { width?: number }): number {
+  return item.width ?? findKind(item.kind)?.width ?? 300;
 }

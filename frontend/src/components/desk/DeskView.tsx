@@ -14,7 +14,7 @@ import { desk as deskTokens } from '../../theme/tokens';
 import { visuallyHidden } from '../../theme/a11y';
 import { EmptyState, ErrorState, LoadingState } from '../StateViews';
 import { AssistantBar } from './AssistantBar';
-import { MOVE_HELP_ID } from './DeskItemFrame';
+import { MOVE_HELP_ID, RESIZE_HELP_ID } from './DeskItemFrame';
 import { DeskItemView } from './DeskItemView';
 import { DeskToolbar } from './DeskToolbar';
 
@@ -129,6 +129,9 @@ export function DeskView({ idea, desk, onAddTags }: Props) {
     <Box sx={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
       <Box component="p" id={MOVE_HELP_ID} sx={visuallyHidden}>
         Drag to move, or use the arrow keys. Hold Shift to move further. Press Delete to remove.
+      </Box>
+      <Box component="p" id={RESIZE_HELP_ID} sx={visuallyHidden}>
+        Drag to change the width, or use the left and right arrow keys. Hold Shift for bigger steps. Home goes back to the usual width.
       </Box>
 
       <DeskToolbar onAdd={add} onImageFile={(f) => onImage(f)} snap={snap} onSnapChange={setSnap} />

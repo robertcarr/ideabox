@@ -13,6 +13,7 @@ import type { MenuAction } from '../../plugins/types';
 import { desk, ITEM_ACCENTS, itemAccents, radii, type ItemAccent } from '../../theme/tokens';
 
 export const MOVE_HELP_ID = 'desk-move-help';
+export const RESIZE_HELP_ID = 'desk-resize-help';
 
 /** An entry in the item's ⋯ menu. */
 export type FrameAction = MenuAction;
@@ -52,6 +53,8 @@ export interface DeskItemFrameProps {
   onToggleCollapsed?: () => void;
   /** When given, the ⋯ menu offers "Color…" to group and highlight the item. */
   onPickAccent?: (accent: ItemAccent | undefined) => void;
+  /** Resizing: a new width, or undefined to go back to the kind's own. Omit for kinds that do not resize. */
+  onResize?: (width: number | undefined) => void;
   icon?: ComponentType<SvgIconProps>;
   title?: string;
   children: ReactNode;
@@ -84,11 +87,15 @@ export function DeskItemFrame({
   collapsed = false,
   onToggleCollapsed,
   onPickAccent,
+  onResize,
   icon: Icon,
   title,
   children,
 }: DeskItemFrameProps) {
-  const fullWidth = width ?? widthOf(item);
+  const savedWidth = width ?? widthOf(item);
+  const [resizing, setResizing] = useState<number | null>(null);
+  const resizeStart = useRef<{ px: number; w: number } | null>(null);
+  const fullWidth = resizing ?? savedWidth;
   const shownWidth = collapsed ? Math.min(fullWidth, desk.collapsedMaxWidth) : fullWidth;
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
@@ -135,6 +142,39 @@ export function DeskItemFrame({
     setDrag(null);
   };
 
+  /** A width within limits, on the grid when snapping, and not past the desk's right edge. */
+  const fitWidth = (w: number) => {
+    const stepped = snap ? Math.round(w / desk.dotSpacing) * desk.dotSpacing : Math.round(w);
+    return Math.max(desk.itemMinWidth, Math.min(stepped, desk.itemMaxWidth, desk.width - resting.x));
+  };
+  const onResizeDown = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    resizeStart.current = { px: e.clientX, w: savedWidth };
+  };
+  const onResizeMove = (e: PointerEvent<HTMLButtonElement>) => {
+    const s = resizeStart.current;
+    if (s) setResizing(fitWidth(s.w + e.clientX - s.px));
+  };
+  const onResizeUp = () => {
+    if (resizing !== null && resizing !== savedWidth) onResize?.(resizing);
+    resizeStart.current = null;
+    setResizing(null);
+  };
+  const onResizeKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const step = (snap ? desk.dotSpacing : desk.resizeStep) * (e.shiftKey ? 4 : 1);
+    const by: Record<string, number> = { ArrowRight: step, ArrowLeft: -step };
+    if (by[e.key] !== undefined) {
+      e.preventDefault();
+      const w = fitWidth(savedWidth + by[e.key]);
+      if (w !== savedWidth) onResize?.(w);
+    } else if (e.key === 'Home' && item.width !== undefined) {
+      e.preventDefault();
+      onResize?.(undefined);
+    }
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     // With the grid on, each press moves one grid square (four with Shift).
     const step = snap ? desk.dotSpacing * (e.shiftKey ? 4 : 1) : e.shiftKey ? desk.keyboardBigStep : desk.keyboardStep;
@@ -157,6 +197,7 @@ export function DeskItemFrame({
   const actions: FrameAction[] = [
     ...extraActions,
     ...(onPickAccent ? [{ label: 'Color…', onSelect: () => setColorAnchor(moreButton.current) }] : []),
+    ...(onResize && item.width !== undefined && !collapsed ? [{ label: 'Reset width', onSelect: () => onResize(undefined) }] : []),
     { label: 'Delete', onSelect: () => onRemove(item.id) },
   ];
   // The color's name goes with it, so grouping never depends on seeing the color.
@@ -320,6 +361,49 @@ export function DeskItemFrame({
       </Stack>
 
       <Box sx={{ px: 2, pb: collapsed ? 1.5 : 2 }}>{children}</Box>
+
+      {onResize && !collapsed && (
+        <Tooltip title="Drag to resize" placement="right">
+          <Box
+            component="button"
+            type="button"
+            aria-label={`Resize ${label}`}
+            aria-describedby={RESIZE_HELP_ID}
+            onPointerDown={onResizeDown}
+            onPointerMove={onResizeMove}
+            onPointerUp={onResizeUp}
+            onPointerCancel={onResizeUp}
+            onKeyDown={onResizeKey}
+            sx={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              right: -6,
+              width: 12,
+              p: 0,
+              border: 0,
+              bgcolor: 'transparent',
+              cursor: 'ew-resize',
+              touchAction: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              // A grip shows while hovering, resizing or focused from the keyboard.
+              '&::after': {
+                content: '""',
+                width: 4,
+                height: 36,
+                borderRadius: 2,
+                bgcolor: 'primary.main',
+                opacity: resizing !== null ? 1 : 0,
+                transition: 'opacity 120ms',
+              },
+              '&:hover::after, &:focus-visible::after': { opacity: 0.8 },
+              '&:focus-visible': { outline: 2, outlineColor: 'primary.main', outlineOffset: -2, borderRadius: 1 },
+            }}
+          />
+        </Tooltip>
+      )}
     </Box>
   );
 }

@@ -168,3 +168,17 @@ def test_item_color_is_kept_validated_and_cleared(store):
         store.update_item("dana", idea["id"], item["id"], {"accent": "chartreuse"}, item["version"])
     cleared = store.update_item("dana", idea["id"], item["id"], {"accent": None}, item["version"])
     assert "accent" not in cleared
+
+
+def test_item_width_is_kept_within_limits_and_cleared(store):
+    from ideaboard_core.items import ItemError
+
+    idea = store.create_idea("dana", "I")
+    item = store.create_item("dana", idea["id"], sticky())
+    wide = store.update_item("dana", idea["id"], item["id"], {"width": 480}, item["version"])
+    assert wide["width"] == 480
+    for bad in (100, 5000, "wide"):
+        with pytest.raises(ItemError):
+            store.update_item("dana", idea["id"], item["id"], {"width": bad}, wide["version"])
+    reset = store.update_item("dana", idea["id"], item["id"], {"width": None}, wide["version"])
+    assert "width" not in reset

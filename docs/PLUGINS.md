@@ -46,7 +46,9 @@ That is all. The toolbar button, desk frame, ⋯ menu, desk folders, tidy layout
 
 Optional parts of a definition: `frame` (background, card or flat, width), `menuActions` (extra ⋯ entries), and `fromPaste` (claim pasted text, e.g. a URL pattern, with a priority).
 
-**Rolling up.** Any item can be rolled up to a slim strip showing its kind, its summary and its **essentials**: a few short facts the kind chooses, such as `essentials: (i) => [`${i.options.length} options`]`. Return what someone needs to recognize the item and see its state at a glance (progress, next due date, counts); the summary is already shown. `thumbnail` adds a small picture (it also opens larger on hover). Set `collapsible: false` for kinds that are already compact. Without `essentials`, a rolled-up item shows its summary only.
+**Rolling up.** Any item can be rolled up to a slim strip showing its kind, its summary and its **essentials**: a few short facts the kind chooses, such as `essentials: (i) => [`${i.options.length} options`]`. Return what someone needs to recognize the item and see its state at a glance (progress, next due date, counts); the summary is already shown. `thumbnail` adds a small picture (it also opens larger on hover). Set `collapsible: false` for kinds that are already compact.
+
+**Resizing.** People can drag any item's right edge (or focus it and use the arrow keys) to change its width; it is saved as the item's `width`, and `widthOf(item)` returns it. A kind's `width` is only the starting width, so bodies should fill the space they are given. Set `resizable: false` for kinds with a fixed width (desk folders). Without `essentials`, a rolled-up item shows its summary only.
 
 Rules: plugins follow the same UI rules as the core (tokens, keyboard access, labels, loading/empty/error states). A plugin keeps its own tokens in its folder.
 

@@ -59,6 +59,8 @@ export interface KindDefinition<K extends DeskItemKind = DeskItemKind> {
   thumbnail?: (item: ItemOf<K>) => string | undefined;
   /** False for kinds that are already compact (a closed desk folder) and never roll up. */
   collapsible?: boolean;
+  /** False for kinds whose width is fixed (a desk folder's icon). Others can be resized. */
+  resizable?: boolean;
   /** Rough rendered height, for tidy layouts. */
   estimateHeight: (item: ItemOf<K>) => number;
   /** Column order in tidy layouts (lower is further left). */
