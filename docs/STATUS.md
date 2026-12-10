@@ -1,6 +1,6 @@
 # Status: where things stand and how to pick up
 
-Last updated: **2026-12-10**, at `a72bcad` on `main` (pushed to github.com/robertcarr/ideabox; deployed to dev as `69a4b5f`, same code).
+Last updated: **2026-12-10**, at `25f6508` on `main` (pushed to github.com/robertcarr/ideabox; deployed to dev, same code).
 Update this page whenever a milestone moves or something is deployed.
 
 ## In one paragraph
@@ -8,6 +8,8 @@ Update this page whenever a milestone moves or something is deployed.
 The Desk prototype became a deployed app on the dev AWS account.
 Ideas and desk items are saved on the server once someone signs in (M1), the sign-in pages are branded, ideas have a description and priority, desk cards roll up to their essentials and can be colored, there is a Sketch item for drawings and simple diagrams, the desk can snap items to its grid, and Home's assistant answers questions with Amazon Ergo 1.0 on Bedrock for now (D12; Claude once AWS enables it), the first slice of M4.
 The deployed assistant has answered a test question with Ergo (2026-12-10). Nobody has signed in on dev yet: that check is the next thing to do.
+
+Also on dev and `main` as of 2026-12-10: Google sign-in; a target date per idea with a color-changing countdown; Goal steps with checkboxes; Free and Pro plans with AI allowances and a 7-day Pro trial; a Pricing section on the homepage; desk items named and renamed from their title bar (kinds with a title edit it; sticky notes, images and reminders get an optional `name`); a faint build label in the top bar.
 
 ## Milestones
 
@@ -28,7 +30,10 @@ Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decis
 1. **Claude, when wanted:** the assistant runs on Amazon Ergo for now (D12). AWS is reviewing the account before enabling Anthropic models on Bedrock (as of 2026-12-10); once approved, set `ideaboard:aiProvider` to `bedrock` and deploy. Or use Anthropic's API (key command in [DEPLOY.md](DEPLOY.md), *The AI assistant*).
 2. **Sign in on dev** (https://dev.dfrrn4m9hdfjd.amplifyapp.com) and check: the *Demo: Solar backpack* idea appears; edits, description, priority and rolling up survive a reload; deleting an idea works.
 3. **Ask Home's assistant a real question** (e.g. "What's due this week?"). If it fails, read the assistant's log (below).
-4. Try **Continue with Google** on dev with an account listed as a test user in the Google consent screen ([DEPLOY.md](DEPLOY.md), *Google sign-in*).
+4. Delete `~/Downloads/ideabox_google_oath_secrets.json` (already in Pulumi config, encrypted).
+5. Optionally put your own account on Pro: `AWS_PROFILE=ideabox-dev scripts/set_plan.sh pro EMAIL`.
+6. Choose a web search provider for the research tools (`SEARCH_PROVIDER`, placeholder `none` for now; see [AGENTS.md](AGENTS.md)).
+7. Try **Continue with Google** on dev with an account listed as a test user in the Google consent screen ([DEPLOY.md](DEPLOY.md), *Google sign-in*).
 
 ## Environment
 
@@ -62,7 +67,7 @@ AWS_PROFILE=ideabox-dev scripts/deploy_frontend.sh        # build and publish th
 Working agreements (from the user):
 - Deploy only to the dev account, and only after showing `deploy.sh preview` and getting an OK.
 - No GitHub Actions: checks run locally with `scripts/check.sh` (D9).
-- Work on a branch, then merge to `main` and push when asked. Merged branches still present locally: `m1/server-desk`, `m4/claude-assistant`, `mvp/m0-foundation` (safe to delete).
+- Work on a branch, then merge to `main` and push when asked. Merged branches still present locally (safe to delete): `m1/server-desk`, `m4/claude-assistant`, `mvp/m0-foundation`, `feature/*` merged into `main`.
 - The AI only suggests; it never changes a desk directly (D3).
 
 Reading the assistant's log after a failed question:
@@ -91,6 +96,8 @@ AWS_PROFILE=ideabox-dev aws logs tail /aws/lambda/ideaboard-dev-assistant --sinc
 People send feedback with the round button at the bottom right (rating, topic, note). It is stored in the table under `FEEDBACK#<YYYY-MM>` (newest last), with the sender's user id, the page (home or idea) and the app version. Until the admin area exists (M6), read a month with `FeedbackStore(table).list_month("2026-12")` (`backend/src/ideaboard_core/feedback_store.py`) or a DynamoDB query on that partition. Locally (no backend) it is kept in the browser under `ideaboard:v1:feedback`.
 
 ## Next steps, in order
+
+Offered and not yet requested: wire the otter logo set (`feature/logos`, in `main`) into the favicon, headers, Cognito and an OG card; Stripe payments (rest of M5); a Home "due soon" list.
 
 1. Finish the M1 and M4 checks above with the user.
 2. M4: let the assistant suggest items (`suggest_item`, pending until kept), then move the desk assistant bar from its rule-based stand-in (`frontend/src/lib/assistant.ts`) to the model. Per-item analysis (the sparkle button) already uses the model when signed in (`about` on `POST /assistant/questions`); signed out it keeps the stand-in (`analyze.ts`).
