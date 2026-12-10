@@ -1,5 +1,6 @@
+import GridIcon from '@mui/icons-material/Grid4x4';
 import ImageIcon from '@mui/icons-material/ImageOutlined';
-import { IconButton, Paper, Tooltip } from '@mui/material';
+import { Divider, IconButton, Paper, Tooltip } from '@mui/material';
 import { useRef } from 'react';
 import type { DeskItemKind } from '../../lib/types';
 import { desk } from '../../theme/tokens';
@@ -8,9 +9,12 @@ import { toolbarKinds } from '../../plugins/registry';
 interface Props {
   onAdd: (kind: DeskItemKind) => void;
   onImageFile: (file: File) => void;
+  /** Whether items snap to the desk's grid, and turning that on or off. */
+  snap: boolean;
+  onSnapChange: (on: boolean) => void;
 }
 
-export function DeskToolbar({ onAdd, onImageFile }: Props) {
+export function DeskToolbar({ onAdd, onImageFile, snap, onSnapChange }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   return (
     <Paper
@@ -31,6 +35,17 @@ export function DeskToolbar({ onAdd, onImageFile }: Props) {
       <Tooltip title="Add image" placement="right">
         <IconButton aria-label="Add image" onClick={() => fileInput.current?.click()} sx={{ color: 'text.primary' }}>
           <ImageIcon />
+        </IconButton>
+      </Tooltip>
+      <Divider flexItem sx={{ my: 0.25 }} />
+      <Tooltip title={snap ? 'Snap to grid is on: items line up with the dots' : 'Snap to grid is off: place items anywhere'} placement="right">
+        <IconButton
+          aria-label="Snap to grid"
+          aria-pressed={snap}
+          onClick={() => onSnapChange(!snap)}
+          sx={{ color: snap ? 'primary.main' : 'text.primary', bgcolor: snap ? 'primary.light' : undefined, '&:hover': { bgcolor: snap ? 'primary.light' : undefined } }}
+        >
+          <GridIcon />
         </IconButton>
       </Tooltip>
       <input

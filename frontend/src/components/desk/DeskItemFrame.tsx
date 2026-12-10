@@ -4,6 +4,8 @@ import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import { Box, Button, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, type SvgIconProps } from '@mui/material';
 import { useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useGridSnap } from '../../hooks/deskGrid';
+import { clampToDesk, placeOnDesk } from '../../hooks/useDesk';
 import { canFileIntoFolder, canGoInCollection, deskDropTargetAt, type DeskDropTarget } from '../../lib/deskDrop';
 import type { DeskItem, ID } from '../../lib/types';
 import { widthOf } from '../../plugins/registry';
@@ -96,13 +98,16 @@ export function DeskItemFrame({
   // Suggestions keep their own dashed look until someone keeps them.
   const accent = item.accent && !item.pending && itemAccents[item.accent] ? item.accent : undefined;
 
-  const x = drag?.x ?? item.x;
-  const y = drag?.y ?? item.y;
+  const snap = useGridSnap();
+  // Items saved before the toolbar gutter existed are shown clear of the toolbar too.
+  const resting = clampToDesk(item, item.x, item.y);
+  const x = drag?.x ?? resting.x;
+  const y = drag?.y ?? resting.y;
 
   const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    start.current = { px: e.clientX, py: e.clientY, x: item.x, y: item.y };
+    start.current = { px: e.clientX, py: e.clientY, x: resting.x, y: resting.y };
   };
   const droppable = Boolean(onDropInto) && (canFileIntoFolder(item) || canGoInCollection(item));
   const dropTarget = useRef<DeskDropTarget | null>(null);
@@ -111,7 +116,7 @@ export function DeskItemFrame({
   const onPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
     const s = start.current;
     if (!s) return;
-    setDrag({ x: s.x + e.clientX - s.px, y: s.y + e.clientY - s.py });
+    setDrag(placeOnDesk(item, s.x + e.clientX - s.px, s.y + e.clientY - s.py, snap));
     if (droppable) {
       const t = deskDropTargetAt(e.clientX, e.clientY, item);
       if (!sameTarget(t, dropTarget.current)) {
@@ -131,7 +136,8 @@ export function DeskItemFrame({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const step = e.shiftKey ? desk.keyboardBigStep : desk.keyboardStep;
+    // With the grid on, each press moves one grid square (four with Shift).
+    const step = snap ? desk.dotSpacing * (e.shiftKey ? 4 : 1) : e.shiftKey ? desk.keyboardBigStep : desk.keyboardStep;
     const delta: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],
       ArrowRight: [step, 0],
@@ -140,7 +146,8 @@ export function DeskItemFrame({
     };
     if (delta[e.key]) {
       e.preventDefault();
-      onMove(item.id, item.x + delta[e.key][0], item.y + delta[e.key][1]);
+      const to = placeOnDesk(item, resting.x + delta[e.key][0], resting.y + delta[e.key][1], snap);
+      onMove(item.id, to.x, to.y);
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       onRemove(item.id);

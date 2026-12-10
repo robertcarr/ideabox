@@ -1,10 +1,11 @@
 import { Alert, Box, Button, Snackbar, Typography } from '@mui/material';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { GridSnapContext, useGridSnapSetting } from '../../hooks/deskGrid';
 import { useAssistant } from '../../hooks/useAssistant';
 import { CollectionHoverContext, DeskPlacementContext, FolderHoverContext } from '../../hooks/deskDrop';
 import { onDesk, type DeskDropTarget, type FileDragPayload } from '../../lib/deskDrop';
 import type { CollectionItem } from '../../lib/types';
-import type { Point, UseDesk } from '../../hooks/useDesk';
+import { placeOnDesk, type Point, type UseDesk } from '../../hooks/useDesk';
 import { usePasteAndDrop } from '../../hooks/usePasteAndDrop';
 import { itemFromPastedText, newItemOf } from '../../lib/defaults';
 import { widthOf } from '../../plugins/registry';
@@ -34,6 +35,7 @@ function focusItem(item: DeskItem | null) {
 
 export function DeskView({ idea, desk, onAddTags }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
+  const [snap, setSnap] = useGridSnapSetting();
   const [dropHover, setDropHover] = useState<DeskDropTarget | null>(null);
   const folderHover = dropHover?.kind === 'folder' ? dropHover : null;
   const collectionHover = dropHover?.kind === 'collection' ? dropHover.collectionId : null;
@@ -63,8 +65,11 @@ export function DeskView({ idea, desk, onAddTags }: Props) {
   const { addItem, addImage } = desk;
 
   const add = useCallback(
-    async (kind: DeskItemKind) => focusItem(await addItem(newItemOf(kind), visibleSpot(kind))),
-    [addItem, visibleSpot],
+    async (kind: DeskItemKind) => {
+      const spot = visibleSpot(kind);
+      focusItem(await addItem(newItemOf(kind), placeOnDesk({ kind }, spot.x, spot.y, snap)));
+    },
+    [addItem, visibleSpot, snap],
   );
 
   const onImage = useCallback(
@@ -126,7 +131,7 @@ export function DeskView({ idea, desk, onAddTags }: Props) {
         Drag to move, or use the arrow keys. Hold Shift to move further. Press Delete to remove.
       </Box>
 
-      <DeskToolbar onAdd={add} onImageFile={(f) => onImage(f)} />
+      <DeskToolbar onAdd={add} onImageFile={(f) => onImage(f)} snap={snap} onSnapChange={setSnap} />
 
       <Box
         ref={scroller}
@@ -152,13 +157,15 @@ export function DeskView({ idea, desk, onAddTags }: Props) {
             backgroundSize: `${deskTokens.dotSpacing}px ${deskTokens.dotSpacing}px`,
           }}
         >
-          <DeskPlacementContext.Provider value={placement}>
-            <FolderHoverContext.Provider value={folderHover}>
-              <CollectionHoverContext.Provider value={collectionHover}>
-                {desk.status === 'ready' && visible.map((item) => <DeskItemView key={item.id} item={item} actions={itemActions} />)}
-              </CollectionHoverContext.Provider>
-            </FolderHoverContext.Provider>
-          </DeskPlacementContext.Provider>
+          <GridSnapContext.Provider value={snap}>
+            <DeskPlacementContext.Provider value={placement}>
+              <FolderHoverContext.Provider value={folderHover}>
+                <CollectionHoverContext.Provider value={collectionHover}>
+                  {desk.status === 'ready' && visible.map((item) => <DeskItemView key={item.id} item={item} actions={itemActions} />)}
+                </CollectionHoverContext.Provider>
+              </FolderHoverContext.Provider>
+            </DeskPlacementContext.Provider>
+          </GridSnapContext.Provider>
         </Box>
       </Box>
 

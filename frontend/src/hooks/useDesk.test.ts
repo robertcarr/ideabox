@@ -13,7 +13,9 @@ async function setup() {
 
 describe('clampToDesk', () => {
   it('keeps items on the desk', () => {
-    expect(clampToDesk({ kind: 'sticky' }, -50, -10)).toEqual({ x: 0, y: 0 });
+    // Clear of the toolbar on the left, so the handle can always be reached.
+    expect(clampToDesk({ kind: 'sticky' }, -50, -10)).toEqual({ x: desk.toolbarGutter, y: 0 });
+    expect(clampToDesk({ kind: 'sticky' }, 10, 5)).toEqual({ x: desk.toolbarGutter, y: 5 });
     expect(clampToDesk({ kind: 'sticky' }, 99_999, 99_999)).toEqual({
       x: desk.width - desk.itemWidth.sticky,
       y: desk.height - 80,

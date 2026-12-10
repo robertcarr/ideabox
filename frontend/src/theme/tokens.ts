@@ -62,6 +62,11 @@ export const desk = {
   width: 2400,
   height: 1600,
   dotSpacing: 24,
+  /**
+   * Nothing is placed left of this, so the desk toolbar (which floats over the desk's left edge)
+   * never covers an item's handle. On a grid line (dots sit at dotSpacing / 2 + n × dotSpacing).
+   */
+  toolbarGutter: 84,
   keyboardStep: 8,
   keyboardBigStep: 40,
   /**

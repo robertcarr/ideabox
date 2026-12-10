@@ -11,6 +11,7 @@ A plugin has two halves:
 | Backend | `backend/src/ideaboard_core/plugins/<plugin>.py` | Validation of those items (pydantic models), and **tools**: actions available to the in-app AI and to outside agents over MCP |
 
 The example plugin **Pros & cons** (`frontend/src/plugins/proscons/`, `backend/src/ideaboard_core/plugins/proscons.py`) shows the whole thing in about 150 lines.
+A larger one, **Sketch** (`frontend/src/plugins/sketch/`, `backend/src/ideaboard_core/plugins/sketch.py`), is a drawing canvas for simple diagrams: it stores shapes rather than a picture, validates them with a discriminated union, gives the AI the words on the drawing plus shape counts (`details`), and makes its own rolled-up thumbnail.
 
 ---
 
@@ -73,6 +74,8 @@ def poll_plugin() -> Plugin:
 ```
 
 List it in `default_registry()` in `plugins/registry.py`.
+
+`KindSpec` also takes an optional `details(item) -> dict`: facts the text leaves out (counts, states), which `get_idea` returns to the AI with the item. Sketch uses it for its shape counts.
 
 - **Validation:** every stored item is validated against its kind's model. Platform fields (position, author, review state) are handled by the platform, never by plugins.
 - **Tools** have an access level: `read`, or `suggest` (adds pending items a person keeps or discards). There is no direct-write level, matching decision D3 in [MVP_PLAN.md](MVP_PLAN.md).

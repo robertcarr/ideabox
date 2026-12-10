@@ -6,7 +6,7 @@ Update this page whenever a milestone moves or something is deployed.
 ## In one paragraph
 
 The Desk prototype became a deployed app on the dev AWS account.
-Ideas and desk items are saved on the server once someone signs in (M1), the sign-in pages are branded, ideas have a description and priority, desk cards roll up to their essentials, and Home's assistant answers questions with Claude Haiku 5.5 on Amazon Bedrock (first slice of M4).
+Ideas and desk items are saved on the server once someone signs in (M1), the sign-in pages are branded, ideas have a description and priority, desk cards roll up to their essentials and can be colored, there is a Sketch item for drawings and simple diagrams, the desk can snap items to its grid, and Home's assistant answers questions with Claude Haiku 5.5 on Amazon Bedrock (first slice of M4).
 Nobody has signed in on dev yet, and Claude has not answered a real question yet: those two checks are the next thing to do.
 
 ## Milestones
@@ -80,6 +80,11 @@ AWS_PROFILE=ideabox-dev aws logs tail /aws/lambda/ideaboard-dev-assistant --sinc
 - **Folder files** are stored in the browser that added them, even when signed in, until M2. **Images** larger than about 350 KB are refused by the server until M2.
 - **Bundle size** is about 1.3 MB (not code-split yet).
 - **The Amplify preview diff** (custom headers) shows on every deploy and is cosmetic.
+
+## Desk placement
+
+- **Toolbar gutter:** no item is placed left of `desk.toolbarGutter` (84 px), so the toolbar floating over the desk's left edge never hides a handle. Items saved further left are shown at the gutter and saved there when next moved (`clampToDesk` in `frontend/src/hooks/useDesk.ts`).
+- **Snap to grid:** the grid button at the bottom of the desk toolbar. When on, dragging, arrow keys (one grid square, four with Shift) and new items line up with the desk's dots. Remembered per browser (`ideaboard:v1:gridSnap`); turning it on does not move existing items.
 
 ## Product feedback
 

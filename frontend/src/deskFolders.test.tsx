@@ -63,8 +63,8 @@ describe('useDesk with desk folders', () => {
     expect(result.current.items.find((i) => i.id === ids.note)).toMatchObject({ containerId: undefined, x: 300 + 140 + 24, y: 300 });
 
     act(() => void result.current.moveIntoCollection(ids.note, ids.box));
-    act(() => result.current.takeOutOfCollection(ids.note, { x: 50, y: 60 }));
-    expect(result.current.items.find((i) => i.id === ids.note)).toMatchObject({ x: 50, y: 60 });
+    act(() => result.current.takeOutOfCollection(ids.note, { x: 150, y: 60 }));
+    expect(result.current.items.find((i) => i.id === ids.note)).toMatchObject({ x: 150, y: 60 });
   });
 
   it('refuses to nest desk folders', async () => {
