@@ -295,7 +295,8 @@ describe('sketches on the desk', () => {
       name: 'Desk for Solar backpack',
     });
     await user.click(screen.getByRole('button', { name: 'Add sketch' }));
-    const card = await within(desk).findByRole('article', { name: /^Sketch/ });
+    // The demo already has a sketch; this is the new, untitled one.
+    const card = await within(desk).findByRole('article', { name: /^Sketch(?!: How the power flows)/ });
     expect(within(card).getByRole('application', { name: 'Drawing canvas: empty' })).toBeInTheDocument();
   });
 });

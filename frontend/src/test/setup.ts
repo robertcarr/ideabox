@@ -8,7 +8,7 @@ import { installPlugins } from '../plugins';
 installPlugins();
 
 // Whole-app tests render the full demo desk; under parallel load that can take longer than the default 1 s.
-configure({ asyncUtilTimeout: 5000 });
+configure({ asyncUtilTimeout: 10_000 });
 
 beforeEach(() => {
   localStorage.clear();

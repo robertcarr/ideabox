@@ -182,3 +182,15 @@ def test_item_width_is_kept_within_limits_and_cleared(store):
             store.update_item("dana", idea["id"], item["id"], {"width": bad}, wide["version"])
     reset = store.update_item("dana", idea["id"], item["id"], {"width": None}, wide["version"])
     assert "width" not in reset
+
+
+def test_demo_desk_shows_colored_items_and_a_sketch(store):
+    ensure_onboarded(store, "newbie", "Ideaboard")
+    idea = store.list_idea_dicts("newbie")[0]
+    items = store.list_items("newbie", idea["id"])
+    colors = {i["accent"] for i in items if i.get("accent")}
+    assert {"red", "blue", "green", "gold"} <= colors  # several colors, so grouping is visible
+    sketch = next(i for i in items if i["kind"] == "sketch")
+    assert sketch["accent"] == "gold" and len(sketch["shapes"]) >= 5
+    welcome = next(i for i in items if i["kind"] == "sticky" and "Welcome" in i["text"])
+    assert "Colors group things" in welcome["text"]

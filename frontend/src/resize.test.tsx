@@ -89,7 +89,7 @@ describe('resizing on the desk', () => {
     const grip = await screen.findByRole('button', { name: 'Resize To-do list: To-dos' });
     expect(grip).toHaveAccessibleDescription(/left and right arrow keys/);
     expect(screen.queryByRole('button', { name: /^Resize Desk folder/ })).not.toBeInTheDocument();
-    const card = screen.getByRole('article', { name: 'To-do list: To-dos' });
+    const card = screen.getByRole('article', { name: 'To-do list: To-dos (Red)' });
     grip.focus();
     await user.keyboard('{ArrowRight}');
     expect(card).toHaveStyle({ width: `${desk.itemWidth.todos + desk.resizeStep}px` });
