@@ -5,6 +5,7 @@ import { useDesk } from '../hooks/useDesk';
 import { WorkspaceContext, type Workspace } from '../hooks/workspace';
 import type { ID, Idea, IdeaPatch } from '../lib/types';
 import { MAX_IDEA_DESCRIPTION } from '../theme/tokens';
+import { IdeaTimeline } from './IdeaTimeline';
 import { PriorityPicker } from './PriorityPicker';
 import { DeskView } from './desk/DeskView';
 import { IdeaMenu } from './IdeaMenu';
@@ -113,6 +114,7 @@ export function IdeaView({ idea, onUpdate, onDelete }: Props) {
         </Stack>
         <Stack spacing={1} sx={{ flex: '999 1 280px', minWidth: 0 }}>
           <PriorityPicker value={idea.priority} onChange={(priority) => onUpdate(idea.id, { priority })} />
+          <IdeaTimeline createdAt={idea.createdAt} targetDate={idea.targetDate} onTargetChange={(targetDate) => onUpdate(idea.id, { targetDate })} />
           <TagEditor tags={idea.tags} onChange={(tags) => onUpdate(idea.id, { tags })} />
         </Stack>
         <Tabs

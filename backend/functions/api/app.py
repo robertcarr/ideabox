@@ -5,6 +5,7 @@ verified token. The data rules (what is valid, who may see what) live in ideaboa
 """
 
 import json
+from datetime import date
 from functools import lru_cache
 from http import HTTPStatus
 from typing import Any, Literal
@@ -115,8 +116,10 @@ class IdeaPatch(BaseModel):
     title: str | None = Field(default=None, max_length=200)
     tags: list[str] | None = Field(default=None, max_length=20)
     description: str | None = Field(default=None, max_length=MAX_DESCRIPTION)
-    # Sending null clears the priority.
+    # Sending null clears the priority or the target date.
     priority: Literal["low", "medium", "high"] | None = None
+    # When the person aims to finish the idea; a date (YYYY-MM-DD), stored as that string.
+    targetDate: date | None = None  # noqa: N815 (matches the JSON)
 
 
 class NewFeedback(BaseModel):

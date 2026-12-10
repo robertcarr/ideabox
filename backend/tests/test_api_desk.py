@@ -107,3 +107,18 @@ def test_idea_description_and_priority(api):
     assert "priority" not in body["idea"]
     assert req(api, "PATCH", f"/ideas/{idea['id']}", {"priority": "urgent"})[0] == 400
     assert req(api, "PATCH", f"/ideas/{idea['id']}", {"description": "x" * 281})[0] == 400
+
+
+def test_an_idea_gets_a_target_date_that_can_be_changed_and_cleared(api):
+    idea = req(api, "POST", "/ideas", {"title": "Jam shop"})[1]["idea"]
+    assert "targetDate" not in idea and idea["createdAt"]
+    status, body = req(api, "PATCH", f"/ideas/{idea['id']}", {"targetDate": "2027-03-01"})
+    assert status == 200 and body["idea"]["targetDate"] == "2027-03-01"
+    for bad in ("next spring", "2027-02-30", "03/01/2027"):
+        assert req(api, "PATCH", f"/ideas/{idea['id']}", {"targetDate": bad})[0] == 400
+    # Changing something else keeps it; null clears it.
+    assert req(api, "PATCH", f"/ideas/{idea['id']}", {"title": "Jam co"})[1]["idea"]["targetDate"] == "2027-03-01"
+    cleared = req(api, "PATCH", f"/ideas/{idea['id']}", {"targetDate": None})[1]["idea"]
+    assert "targetDate" not in cleared
+    listed = req(api, "GET", "/ideas")[1]["ideas"]
+    assert "targetDate" not in next(i for i in listed if i["id"] == idea["id"])

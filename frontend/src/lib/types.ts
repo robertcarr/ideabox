@@ -12,12 +12,14 @@ export interface Idea {
   description?: string;
   /** How much this idea matters right now; unset until someone chooses. */
   priority?: Priority;
+  /** When the person aims to finish it (YYYY-MM-DD); unset until chosen. */
+  targetDate?: string;
 }
 
 export type Priority = 'low' | 'medium' | 'high';
 
-/** What a person can change about an idea. `priority: undefined` clears it. */
-export type IdeaPatch = Partial<Pick<Idea, 'title' | 'tags' | 'description' | 'priority'>>;
+/** What a person can change about an idea. `priority` or `targetDate` set to undefined clears it. */
+export type IdeaPatch = Partial<Pick<Idea, 'title' | 'tags' | 'description' | 'priority' | 'targetDate'>>;
 
 export interface Todo {
   id: ID;

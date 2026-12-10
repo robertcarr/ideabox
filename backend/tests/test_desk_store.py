@@ -194,3 +194,18 @@ def test_demo_desk_shows_colored_items_and_a_sketch(store):
     assert sketch["accent"] == "gold" and len(sketch["shapes"]) >= 5
     welcome = next(i for i in items if i["kind"] == "sticky" and "Welcome" in i["text"])
     assert "Colors group things" in welcome["text"]
+
+
+def test_the_ai_sees_when_an_idea_started_and_its_target_date(store):
+    from ideaboard_core.auth import Principal
+    from ideaboard_core.plugins import default_registry
+    from ideaboard_core.plugins.base import ToolContext
+
+    idea = store.create_idea("dana", "Jam shop")
+    store.update_idea("dana", idea["id"], {"targetDate": "2027-03-01"})
+    ctx = ToolContext(principal=Principal(user_id="dana"), repo=store, app_name="Ideaboard")
+    tools = default_registry()
+    listed = tools.tool("list_ideas").handler(ctx, tools.tool("list_ideas").input_model())["ideas"][0]
+    assert listed["targetDate"] == "2027-03-01" and listed["started"] == idea["createdAt"][:10]
+    one = tools.tool("get_idea").handler(ctx, tools.tool("get_idea").input_model(idea_id=idea["id"]))["idea"]
+    assert one["targetDate"] == "2027-03-01"

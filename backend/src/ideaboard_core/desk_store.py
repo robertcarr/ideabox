@@ -67,6 +67,7 @@ class DeskStore:
             "createdAt": rec["createdAt"],
             "description": rec.get("description", ""),
             **({"priority": rec["priority"]} if rec.get("priority") else {}),
+            **({"targetDate": rec["targetDate"]} if rec.get("targetDate") else {}),
         }
 
     def _idea_record(self, user_id: str, idea_id: str) -> dict[str, Any]:
@@ -117,7 +118,7 @@ class DeskStore:
         return self._idea_out(rec)
 
     def update_idea(self, user_id: str, idea_id: str, changes: dict[str, Any]) -> dict[str, Any]:
-        """Applies the fields given: title, tags, description, priority (None clears the priority)."""
+        """Applies the fields given: title, tags, description, priority and targetDate (None clears those two)."""
         rec = self._idea_record(user_id, idea_id)
         if changes.get("title") is not None:
             rec["title"] = changes["title"].strip()[:200] or "Untitled idea"
@@ -125,11 +126,12 @@ class DeskStore:
             rec["tags"] = changes["tags"]
         if changes.get("description") is not None:
             rec["description"] = changes["description"].strip()[:MAX_DESCRIPTION]
-        if "priority" in changes:
-            if changes["priority"]:
-                rec["priority"] = changes["priority"]
-            else:
-                rec.pop("priority", None)
+        for optional in ("priority", "targetDate"):
+            if optional in changes:
+                if changes[optional]:
+                    rec[optional] = str(changes[optional])
+                else:
+                    rec.pop(optional, None)
         self.table.put_item(Item=rec)
         self.record_activity(idea_id)
         return self._idea_out(rec)
@@ -302,7 +304,13 @@ class DeskStore:
     def list_ideas(self, user_id: str) -> list[IdeaRecord]:
         return [
             IdeaRecord(
-                id=i["id"], title=i["title"], tags=i["tags"], description=i["description"], priority=i.get("priority")
+                id=i["id"],
+                title=i["title"],
+                tags=i["tags"],
+                description=i["description"],
+                priority=i.get("priority"),
+                created_at=i["createdAt"],
+                target_date=i.get("targetDate"),
             )
             for i in self.list_idea_dicts(user_id)
         ]
@@ -316,6 +324,8 @@ class DeskStore:
             tags=out["tags"],
             description=out["description"],
             priority=out.get("priority"),
+            created_at=out["createdAt"],
+            target_date=out.get("targetDate"),
         )
 
     def list_items(self, user_id: str, idea_id: str) -> list[dict[str, Any]]:

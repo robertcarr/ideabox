@@ -205,6 +205,8 @@ def _list_ideas(ctx: ToolContext, _: NoInput) -> dict[str, Any]:
                 "tags": i.tags,
                 "description": i.description,
                 "priority": i.priority,
+                "started": i.created_at[:10],
+                **({"targetDate": i.target_date} if i.target_date else {}),
                 "itemCount": len(ctx.repo.list_items(ctx.principal.user_id, i.id)),
             }
             for i in ideas
@@ -225,6 +227,8 @@ def _get_idea(ctx: ToolContext, args: IdeaInput) -> dict[str, Any]:
             "tags": idea.tags,
             "description": idea.description,
             "priority": idea.priority,
+            "started": idea.created_at[:10],
+            **({"targetDate": idea.target_date} if idea.target_date else {}),
         },
         "items": [
             {

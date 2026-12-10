@@ -128,6 +128,7 @@ export async function updateIdea(id: ID, patch: IdeaPatch & Partial<Pick<Idea, '
   if (index < 0) throw new NotFoundError('Idea');
   const updated: Idea = { ...ideas[index], ...patch };
   if (updated.priority === undefined) delete updated.priority;
+  if (updated.targetDate === undefined) delete updated.targetDate;
   ideas[index] = updated;
   write(KEYS.ideas, ideas);
   logActivity(id);
