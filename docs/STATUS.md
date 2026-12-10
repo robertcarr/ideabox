@@ -91,7 +91,7 @@ People send feedback with the round button at the bottom right (rating, topic, n
 ## Next steps, in order
 
 1. Finish the M1 and M4 checks above with the user.
-2. M4: let the assistant suggest items (`suggest_item`, pending until kept), then move the desk assistant and per-item analysis from the rule-based stand-ins (`frontend/src/lib/assistant.ts`, `analyze.ts`) to Claude.
+2. M4: let the assistant suggest items (`suggest_item`, pending until kept), then move the desk assistant bar from its rule-based stand-in (`frontend/src/lib/assistant.ts`) to the model. Per-item analysis (the sparkle button) already uses the model when signed in (`about` on `POST /assistant/questions`); signed out it keeps the stand-in (`analyze.ts`).
 3. M2: files and images in S3 (presigned uploads), our own link snapshots.
 4. M3: sharing, invites, live updates (WebSockets), which also allows streaming AI answers.
 

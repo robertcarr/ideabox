@@ -132,8 +132,16 @@ class AiProfile(BaseModel):
     prompt: str = Field(default="", max_length=MAX_PERSONAL_PROMPT)
 
 
+class QuestionAbout(BaseModel):
+    """The desk item a question is about (the sparkle button on an item)."""
+
+    ideaId: str = Field(min_length=1, max_length=200)
+    itemId: str = Field(min_length=1, max_length=200)
+
+
 class NewQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=MAX_QUESTION)
+    about: QuestionAbout | None = None
 
 
 class ItemPatch(BaseModel):
@@ -319,6 +327,9 @@ def ask_question() -> Response:
     if not settings.assistant_function:
         raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "assistant_unavailable", "The assistant is not set up here yet.")
     user = _user()
+    about = body.about.model_dump() if body.about else None
+    if about and not any(i["id"] == about["itemId"] for i in get_store().list_items(user, about["ideaId"])):
+        raise NotFound("No such item.")  # someone else's idea looks exactly like a missing one
     try:
         get_questions().take_daily_slot(user, settings.ai_daily_questions)
     except DailyLimitReached as err:
@@ -327,7 +338,7 @@ def ask_question() -> Response:
             "daily_limit",
             f"You have asked {settings.ai_daily_questions} questions today, the daily limit. Ask again tomorrow.",
         ) from err
-    question = get_questions().create(user, body.question)
+    question = get_questions().create(user, body.question, about=about)
     get_lambda().invoke(
         FunctionName=settings.assistant_function,
         InvocationType="Event",

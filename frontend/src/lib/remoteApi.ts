@@ -82,8 +82,8 @@ export function createRemoteApi(request: ApiClient): DataApi {
         versions.delete(id);
       }),
     // The server answers in the background (it can take longer than one request may last): start, then check.
-    askAssistant: async (question) => {
-      let q = (await request<{ question: QuestionWire }>('/assistant/questions', json('POST', { question }))).question;
+    askAssistant: async (question, about) => {
+      let q = (await request<{ question: QuestionWire }>('/assistant/questions', json('POST', { question, ...(about ? { about } : {}) }))).question;
       const started = Date.now();
       while (q.status === 'queued' || q.status === 'running') {
         if (Date.now() - started > ASSISTANT_POLL.timeoutMs) throw new Error('The assistant is taking too long. Please try again.');

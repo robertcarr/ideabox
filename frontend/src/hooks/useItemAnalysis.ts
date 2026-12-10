@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
-import { analysisToNote, analysisToTodos, analyzeItem, type AnalysisRequest, type ItemAnalysis } from '../lib/analyze';
+import { analysisFromAnswer, analysisToNote, analysisToTodos, analyzeItem, modelRequest, type AnalysisRequest, type ItemAnalysis } from '../lib/analyze';
 import type { DeskItem } from '../lib/types';
 import { widthOf } from '../plugins/registry';
+import { useDataApi } from './dataApi';
 import { useWorkspace } from './workspace';
 
 export type AnalysisStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -22,6 +23,8 @@ export interface UseItemAnalysis {
 /** Ask the assistant about one item, then optionally pin what it said next to the item. */
 export function useItemAnalysis(item: DeskItem): UseItemAnalysis {
   const { idea, items, addItem } = useWorkspace();
+  // Signed in, the model on the server answers; otherwise the built-in rules do.
+  const { askAssistant } = useDataApi();
   const [status, setStatus] = useState<AnalysisStatus>('idle');
   const [result, setResult] = useState<ItemAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +41,9 @@ export function useItemAnalysis(item: DeskItem): UseItemAnalysis {
       setError(null);
       setPinned({ note: false, todos: false });
       try {
-        const analysis = await analyzeItem({ idea, items }, item, request);
+        const analysis = askAssistant
+          ? analysisFromAnswer(item, request, (await askAssistant(modelRequest(request).text, { ideaId: item.ideaId, itemId: item.id })).text)
+          : await analyzeItem({ idea, items }, item, request);
         if (id !== requestId.current) return;
         setResult(analysis);
         setStatus('ready');
@@ -48,7 +53,7 @@ export function useItemAnalysis(item: DeskItem): UseItemAnalysis {
         setStatus('error');
       }
     },
-    [idea, items, item],
+    [idea, items, item, askAssistant],
   );
 
   /** Just right of the item, so the answer sits beside what it is about. */

@@ -13,7 +13,7 @@ from aws_lambda_powertools import Logger
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from ideaboard_core.ai_prompts import PromptStore
-from ideaboard_core.assistant import answer_question, make_client, read_api_key
+from ideaboard_core.assistant import answer_question, item_question, make_client, read_api_key
 from ideaboard_core.assistant_store import AssistantStore
 from ideaboard_core.auth import Principal
 from ideaboard_core.config import get_settings
@@ -59,14 +59,18 @@ def run(event: dict[str, Any], client: Any) -> str:
         if callable(client) and not hasattr(client, "beta"):
             client = client()
         ctx = ToolContext(principal=Principal(user_id=user_id), repo=desk, app_name=settings.app_name)
+        registry = default_registry()
+        question = questions.question_text(user_id, question_id)
+        if about := questions.about(user_id, question_id):
+            question = item_question(desk, registry, user_id, about, question)
         # One fallback state per conversation: a question that fell back stays on the fallback model.
         with BetaFallbackState():
             answer = answer_question(
                 client,
                 model=settings.ai_model,
-                registry=default_registry(),
+                registry=registry,
                 ctx=ctx,
-                question=questions.question_text(user_id, question_id),
+                question=question,
                 today=datetime.now(UTC).date().isoformat(),
                 leader=prompts.leader(),
                 personal=prompts.personal(user_id),

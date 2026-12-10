@@ -71,7 +71,7 @@ class AssistantStore:
             raise
         return int(res["Attributes"]["count"])
 
-    def create(self, user_id: str, question: str) -> dict[str, Any]:
+    def create(self, user_id: str, question: str, about: dict[str, str] | None = None) -> dict[str, Any]:
         now = _now()
         rec = {
             "PK": f"USER#{user_id}",
@@ -81,6 +81,8 @@ class AssistantStore:
             "createdAt": _iso(now),
             "ttl": int(now.timestamp()) + QUESTION_DAYS_KEPT * 86400,
         }
+        if about:
+            rec["about"] = {"ideaId": about["ideaId"], "itemId": about["itemId"]}
         rec["id"] = rec["SK"][4:]
         self.table.put_item(Item=rec)
         return self._out(rec)
@@ -96,6 +98,11 @@ class AssistantStore:
 
     def question_text(self, user_id: str, question_id: str) -> str:
         return str(self._record(user_id, question_id)["question"])
+
+    def about(self, user_id: str, question_id: str) -> dict[str, str] | None:
+        """The desk item the question is about, if it is about one."""
+        about = self._record(user_id, question_id).get("about")
+        return {"ideaId": str(about["ideaId"]), "itemId": str(about["itemId"])} if about else None
 
     def set_status(
         self,

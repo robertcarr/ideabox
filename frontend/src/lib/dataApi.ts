@@ -30,10 +30,10 @@ export interface DataApi {
   deleteItem(ideaId: ID, id: ID): Promise<void>;
   dashboard(): Promise<Dashboard>;
   /**
-   * Asks the AI assistant (Claude) about the person's ideas. Absent without a backend: Home
-   * then answers with its built-in rules instead.
+   * Asks the AI assistant about the person's ideas, or about one desk item (`about`). Absent
+   * without a backend: Home and the item sparkle button then answer with built-in rules instead.
    */
-  askAssistant?: (question: string) => Promise<AssistantReply>;
+  askAssistant?: (question: string, about?: { ideaId: string; itemId: string }) => Promise<AssistantReply>;
   /** Sends product feedback (the feedback button). */
   sendFeedback(input: FeedbackInput): Promise<void>;
   /** The person's own prompt for the AI coach: who they are, how they work, what they want. */
