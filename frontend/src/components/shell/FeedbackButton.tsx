@@ -19,6 +19,7 @@ import {
 } from '@mui/material';
 import { useId, useState, type FormEvent } from 'react';
 import { brand } from '../../config/brand';
+import { build } from '../../config/build';
 import { useDataApi } from '../../hooks/dataApi';
 import type { FeedbackKind } from '../../lib/api';
 import { desk } from '../../theme/tokens';
@@ -74,7 +75,7 @@ export function FeedbackButton({ view }: { view: 'home' | 'idea' }) {
     setBusy(true);
     setError(null);
     try {
-      await api.sendFeedback({ rating, kind, message: message.trim(), view, appVersion: import.meta.env.VITE_APP_VERSION || undefined });
+      await api.sendFeedback({ rating, kind, message: message.trim(), view, appVersion: `${build.version}+${build.id}` });
       setSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Your feedback could not be sent. Please try again.');
