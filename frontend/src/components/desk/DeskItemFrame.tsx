@@ -8,7 +8,7 @@ import { canFileIntoFolder, canGoInCollection, deskDropTargetAt, type DeskDropTa
 import type { DeskItem, ID } from '../../lib/types';
 import { widthOf } from '../../plugins/registry';
 import type { MenuAction } from '../../plugins/types';
-import { desk, radii } from '../../theme/tokens';
+import { desk, ITEM_ACCENTS, itemAccents, radii, type ItemAccent } from '../../theme/tokens';
 
 export const MOVE_HELP_ID = 'desk-move-help';
 
@@ -48,6 +48,8 @@ export interface DeskItemFrameProps {
    */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  /** When given, the ⋯ menu offers "Color…" to group and highlight the item. */
+  onPickAccent?: (accent: ItemAccent | undefined) => void;
   icon?: ComponentType<SvgIconProps>;
   title?: string;
   children: ReactNode;
@@ -79,6 +81,7 @@ export function DeskItemFrame({
   flat = false,
   collapsed = false,
   onToggleCollapsed,
+  onPickAccent,
   icon: Icon,
   title,
   children,
@@ -88,6 +91,10 @@ export function DeskItemFrame({
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [colorAnchor, setColorAnchor] = useState<HTMLElement | null>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  // Suggestions keep their own dashed look until someone keeps them.
+  const accent = item.accent && !item.pending && itemAccents[item.accent] ? item.accent : undefined;
 
   const x = drag?.x ?? item.x;
   const y = drag?.y ?? item.y;
@@ -140,12 +147,18 @@ export function DeskItemFrame({
     }
   };
 
-  const actions: FrameAction[] = [...extraActions, { label: 'Delete', onSelect: () => onRemove(item.id) }];
+  const actions: FrameAction[] = [
+    ...extraActions,
+    ...(onPickAccent ? [{ label: 'Color…', onSelect: () => setColorAnchor(moreButton.current) }] : []),
+    { label: 'Delete', onSelect: () => onRemove(item.id) },
+  ];
+  // The color's name goes with it, so grouping never depends on seeing the color.
+  const shownLabel = accent ? `${label} (${itemAccents[accent].name})` : label;
 
   return (
     <Box
       component="article"
-      aria-label={item.pending ? `Suggestion. ${label}` : label}
+      aria-label={item.pending ? `Suggestion. ${label}` : shownLabel}
       data-item-id={item.id}
       onPointerDownCapture={() => onActivate(item.id)}
       sx={{
@@ -153,13 +166,13 @@ export function DeskItemFrame({
         left: x,
         top: y,
         width: shownWidth,
-        zIndex: drag ? 10_000 : item.z,
+        zIndex: drag ? desk.layers.dragging : item.z,
         transform: `rotate(${drag ? 0 : item.rotation}deg)`,
         bgcolor: item.pending ? 'desk.suggestion' : flat ? 'transparent' : background,
-        border: item.pending ? 2 : card && !flat ? 1 : 0,
+        border: item.pending || accent ? 2 : card && !flat ? 1 : 0,
         borderStyle: item.pending ? 'dashed' : 'solid',
-        borderColor: item.pending ? 'primary.main' : 'desk.line',
-        borderRadius: card || item.pending ? `${radii.md}px` : 0,
+        borderColor: item.pending ? 'primary.main' : accent ? `accent.${accent}.line` : 'desk.line',
+        borderRadius: card || item.pending || (accent && flat) ? `${radii.md}px` : 0,
         boxShadow: drag ? 6 : card || flat ? 0 : 1,
         transition: drag ? 'none' : 'box-shadow 120ms',
         '&:focus-within': { boxShadow: 4 },
@@ -186,7 +199,20 @@ export function DeskItemFrame({
         </Stack>
       )}
 
-      <Stack direction="row" sx={{ alignItems: 'center', px: 0.5, color: 'text.secondary' }}>
+      <Stack
+        direction="row"
+        sx={{
+          alignItems: 'center',
+          px: 0.5,
+          color: 'text.secondary',
+          ...(accent && {
+            bgcolor: `accent.${accent}.bar`,
+            color: 'text.primary',
+            borderTopLeftRadius: card || flat ? `${radii.md - 2}px` : 0,
+            borderTopRightRadius: card || flat ? `${radii.md - 2}px` : 0,
+          }),
+        }}
+      >
         <IconButton
           aria-label={`Move ${label}`}
           aria-describedby={MOVE_HELP_ID}
@@ -227,6 +253,7 @@ export function DeskItemFrame({
           </Tooltip>
         )}
         <IconButton
+          ref={moreButton}
           aria-label={`More actions for ${label}`}
           aria-haspopup="menu"
           onClick={(e) => setMenuAnchor(e.currentTarget)}
@@ -248,6 +275,41 @@ export function DeskItemFrame({
             </MenuItem>
           ))}
         </Menu>
+        {onPickAccent && (
+          <Menu
+            anchorEl={colorAnchor}
+            open={Boolean(colorAnchor)}
+            onClose={() => setColorAnchor(null)}
+            slotProps={{ list: { 'aria-label': `Color for ${label}` } }}
+          >
+            {[undefined, ...ITEM_ACCENTS].map((a) => (
+              <MenuItem
+                key={a ?? 'none'}
+                role="menuitemradio"
+                aria-checked={a === accent}
+                selected={a === accent}
+                onClick={() => {
+                  setColorAnchor(null);
+                  onPickAccent(a);
+                }}
+                sx={{ gap: 1.5 }}
+              >
+                <Box
+                  aria-hidden="true"
+                  sx={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: '50%',
+                    border: 2,
+                    borderColor: a ? `accent.${a}.line` : 'desk.line',
+                    bgcolor: a ? `accent.${a}.bar` : 'background.paper',
+                  }}
+                />
+                {a ? itemAccents[a].name : 'No color'}
+              </MenuItem>
+            ))}
+          </Menu>
+        )}
       </Stack>
 
       <Box sx={{ px: 2, pb: collapsed ? 1.5 : 2 }}>{children}</Box>

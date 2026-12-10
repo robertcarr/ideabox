@@ -164,7 +164,7 @@ export function DeskView({ idea, desk, onAddTags }: Props) {
 
       {/* Loading, error and empty states sit over the desk, clear of the toolbar. */}
       {desk.status !== 'ready' || desk.items.length === 0 ? (
-        <Box sx={{ position: 'absolute', top: 24, left: 96, right: 24, maxWidth: 640, mx: 'auto', zIndex: 15_000 }}>
+        <Box sx={{ position: 'absolute', top: 24, left: 96, right: 24, maxWidth: 640, mx: 'auto', zIndex: deskTokens.layers.overlay - 1 }}>
           {desk.status === 'loading' && <LoadingState label="Loading desk" rows={2} />}
           {desk.status === 'error' && <ErrorState message={desk.error ?? 'Could not load this desk.'} onRetry={desk.reload} />}
           {desk.status === 'ready' && desk.items.length === 0 && (
@@ -188,7 +188,7 @@ export function DeskView({ idea, desk, onAddTags }: Props) {
         <Typography
           variant="h3"
           component="p"
-          sx={{ position: 'absolute', top: 24, left: '50%', transform: 'translateX(-50%)', zIndex: 20_000, bgcolor: 'background.paper', px: 2, py: 1, borderRadius: 1 }}
+          sx={{ position: 'absolute', top: 24, left: '50%', transform: 'translateX(-50%)', zIndex: deskTokens.layers.overlay, bgcolor: 'background.paper', px: 2, py: 1, borderRadius: 1 }}
         >
           Drop it to put it on the desk
         </Typography>

@@ -243,3 +243,14 @@ def test_api_enforces_the_daily_limit_and_checks_the_question(assistant_api):
     status, body = req(api, "POST", "/assistant/questions", {"question": "Hi"})
     assert status == 429 and body["error"]["code"] == "daily_limit"
     assert req(api, "POST", "/assistant/questions", {"question": "Hi"}, who=DANA | {"sub": "other"})[0] == 202
+
+
+def test_claude_sees_the_color_an_item_is_grouped_by(ctx, store):
+    idea = store.create_idea("dana", "Colors")
+    store.create_item("dana", idea["id"], {"kind": "sticky", "text": "Hi", "color": "yellow", "accent": "red"})
+    desk = (
+        default_registry()
+        .tool("get_idea")
+        .handler(ctx, default_registry().tool("get_idea").input_model(idea_id=idea["id"]))
+    )
+    assert desk["items"][0]["color"] == "red"
