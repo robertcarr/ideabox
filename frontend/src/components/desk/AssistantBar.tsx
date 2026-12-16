@@ -1,7 +1,8 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import CloseIcon from '@mui/icons-material/Close';
-import { Alert, Box, Button, CircularProgress, IconButton, Paper, Stack, TextField, Typography } from '@mui/material';
-import { useState, type FormEvent } from 'react';
+import HideIcon from '@mui/icons-material/KeyboardArrowDown';
+import { Alert, Box, Button, CircularProgress, IconButton, Paper, Stack, TextField, Tooltip, Typography } from '@mui/material';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { UseAssistant } from '../../hooks/useAssistant';
 import { desk } from '../../theme/tokens';
 import { deskQuickPrompts } from '../../lib/assistant';
@@ -19,13 +20,50 @@ function describeProposal(p: NonNullable<UseAssistant['proposal']>): string {
   return `Apply this? It will ${parts.join(' and ')}.`;
 }
 
+const COLLAPSED_KEY = 'ideaboard:v1:assistantBarCollapsed';
+
+/** Whether the bar is folded away; remembered in this browser, like grid snap. */
+function useCollapsed(): [boolean, (collapsed: boolean) => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSED_KEY) === 'yes';
+    } catch {
+      return false;
+    }
+  });
+  const set = useCallback((next: boolean) => {
+    setCollapsed(next);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, next ? 'yes' : 'no');
+    } catch {
+      // Private mode or storage full: the setting lasts for this visit only.
+    }
+  }, []);
+  return [collapsed, set];
+}
+
 /**
- * Where people talk to the assistant. New items it makes land on the desk as
+ * Where people talk to the assistant. It can be folded down to a small button to free the desk.
+ * New items it makes land on the desk as
  * suggestions; changes to existing content are confirmed here first.
  */
 export function AssistantBar({ assistant, onAsk }: Props) {
   const [prompt, setPrompt] = useState('');
   const { busy, error, message, blocks, suggestedCount, usesAi, proposal } = assistant;
+  const [collapsed, setCollapsed] = useCollapsed();
+  const input = useRef<HTMLInputElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  // Focus follows the person's choice: into the question box when opened, back to the button when folded.
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    (collapsed ? opener.current : input.current)?.focus();
+  }, [collapsed]);
+  const toggle = (next: boolean) => {
+    moved.current = true;
+    setCollapsed(next);
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -33,6 +71,24 @@ export function AssistantBar({ assistant, onAsk }: Props) {
     onAsk(prompt);
     setPrompt('');
   };
+
+  if (collapsed) {
+    const waiting = Boolean(message || blocks || proposal || error);
+    return (
+      <Box data-tour="assistant-bar" sx={{ position: 'absolute', left: '50%', bottom: 16, transform: 'translateX(-50%)', zIndex: desk.layers.overlay }}>
+        <Button
+          ref={opener}
+          variant="contained"
+          aria-expanded="false"
+          onClick={() => toggle(false)}
+          startIcon={busy ? <CircularProgress size={16} color="inherit" aria-hidden="true" /> : <AutoAwesomeIcon />}
+          sx={{ borderRadius: 999, px: 2.5, boxShadow: 3 }}
+        >
+          {busy ? 'Thinking…' : waiting ? 'See the answer' : 'Ask the assistant'}
+        </Button>
+      </Box>
+    );
+  }
 
   return (
     <Paper
@@ -112,6 +168,7 @@ export function AssistantBar({ assistant, onAsk }: Props) {
         <Stack component="form" direction="row" spacing={1} onSubmit={submit} sx={{ alignItems: 'flex-start' }}>
           <TextField
             label="Ask the assistant"
+            inputRef={input}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             size="small"
@@ -123,6 +180,11 @@ export function AssistantBar({ assistant, onAsk }: Props) {
           <Button type="submit" variant="contained" disabled={busy || !prompt.trim()} sx={{ minWidth: 80 }}>
             {busy ? <CircularProgress size={20} color="inherit" aria-label="Thinking" /> : 'Ask'}
           </Button>
+          <Tooltip title="Hide the assistant">
+            <IconButton aria-label="Hide the assistant" aria-expanded="true" onClick={() => toggle(true)} sx={{ minWidth: 44, minHeight: 44 }}>
+              <HideIcon />
+            </IconButton>
+          </Tooltip>
         </Stack>
 
         <AssistantPromptChips scope="desk" builtIn={deskQuickPrompts(usesAi)} label="Suggested requests" disabled={busy} onAsk={onAsk} />
