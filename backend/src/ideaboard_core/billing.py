@@ -65,7 +65,12 @@ def _get(obj: Any, key: str, default: Any = None) -> Any:
 
 
 def read_secret(secret_id: str) -> str:
-    return boto3.client("secretsmanager").get_secret_value(SecretId=secret_id).get("SecretString", "").strip()
+    """A secret's value, or "" while none has been put in yet."""
+    client = boto3.client("secretsmanager")
+    try:
+        return client.get_secret_value(SecretId=secret_id).get("SecretString", "").strip()
+    except client.exceptions.ResourceNotFoundException:
+        return ""
 
 
 class Billing:

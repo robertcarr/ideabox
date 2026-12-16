@@ -49,24 +49,37 @@ def get_questions() -> AssistantStore:
     return AssistantStore(get_settings().table_name)
 
 
-@lru_cache(maxsize=1)
+_billing: Billing | None = None
+
+
 def get_billing() -> Billing | None:
-    """Payments, once the Stripe secret key is in its secret (docs/DEPLOY.md); None until then."""
-    settings = get_settings()
-    if not settings.stripe_secret_key_secret:
-        return None
-    key = read_secret(settings.stripe_secret_key_secret)
-    if not key:
-        return None
-    import stripe
+    """Payments, once the Stripe secret key is in its secret (docs/DEPLOY.md); None until then.
 
-    return Billing(settings.table_name, stripe.StripeClient(key), app_url=settings.app_url)
+    Kept once found, but looked for again while missing, so a key put in after the Lambda started
+    is picked up without a redeploy.
+    """
+    global _billing
+    if _billing is None:
+        settings = get_settings()
+        key = read_secret(settings.stripe_secret_key_secret) if settings.stripe_secret_key_secret else ""
+        if key:
+            import stripe
+
+            _billing = Billing(settings.table_name, stripe.StripeClient(key), app_url=settings.app_url)
+    return _billing
 
 
-@lru_cache(maxsize=1)
+_webhook_secret = ""
+
+
 def get_webhook_secret() -> str:
-    settings = get_settings()
-    return read_secret(settings.stripe_webhook_secret_secret) if settings.stripe_webhook_secret_secret else ""
+    """The webhook's signing secret; looked for again while missing, like get_billing."""
+    global _webhook_secret
+    if not _webhook_secret:
+        settings = get_settings()
+        if settings.stripe_webhook_secret_secret:
+            _webhook_secret = read_secret(settings.stripe_webhook_secret_secret)
+    return _webhook_secret
 
 
 @lru_cache(maxsize=1)
