@@ -11,7 +11,7 @@ from .settings import Settings
 SPA_REWRITE = "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>"
 
 
-def security_headers(region: str) -> str:
+def security_headers(region: str, domain: str | None = None) -> str:
     """Amplify customHeaders: HSTS, no framing, no sniffing, and a strict CSP.
 
     connect-src names this region's API Gateway and Cognito hosts rather than our exact URLs:
@@ -26,7 +26,9 @@ def security_headers(region: str) -> str:
             "img-src 'self' data: blob: https:",
             "font-src 'self' data:",
             f"connect-src 'self' https://*.execute-api.{region}.amazonaws.com "
-            f"https://*.auth.{region}.amazoncognito.com https://cognito-idp.{region}.amazonaws.com",
+            f"https://*.auth.{region}.amazoncognito.com https://cognito-idp.{region}.amazonaws.com"
+            # Sign-in at the site's own domain (auth.py, _custom_sign_in_domain).
+            + (f" https://auth.{domain}" if domain else ""),
             "frame-src https://docs.google.com",
             "frame-ancestors 'none'",
             "base-uri 'self'",
@@ -71,7 +73,7 @@ def create_app(
         description=f"{s.app_name} web app ({s.stage})",
         platform="WEB",
         custom_rules=rules,
-        custom_headers=security_headers(s.region),
+        custom_headers=security_headers(s.region, s.domain),
     )
     branch = aws.amplify.Branch(
         f"{s.prefix}-web-branch",
