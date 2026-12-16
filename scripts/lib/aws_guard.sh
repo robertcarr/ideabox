@@ -8,6 +8,21 @@ IDEABOARD_DEV_ACCOUNT="476474658599"
 IDEABOARD_PROD_ACCOUNT="895130880733"  # profile ideabox-prod; nothing deployed there yet
 IDEABOARD_REGION="${IDEABOARD_REGION:-us-west-2}"
 
+# The stage a script works on: dev unless IDEABOARD_STAGE=prod is set on purpose.
+IDEABOARD_STAGE="${IDEABOARD_STAGE:-dev}"
+case "$IDEABOARD_STAGE" in
+  dev|prod) ;;
+  *) echo "error: IDEABOARD_STAGE must be dev or prod, not '$IDEABOARD_STAGE'" >&2; exit 2 ;;
+esac
+
+# Usage: stage_account <stage>  -> the AWS account id that stage must use.
+stage_account() {
+  case "$1" in
+    dev) echo "$IDEABOARD_DEV_ACCOUNT" ;;
+    prod) echo "$IDEABOARD_PROD_ACCOUNT" ;;
+  esac
+}
+
 # Usage: require_account <stage>
 # Fails unless the current AWS credentials belong to that stage's account.
 require_account() {

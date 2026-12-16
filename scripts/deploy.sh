@@ -12,7 +12,7 @@ source "$DIR/lib/pulumi_env.sh"
 ACTION="${1:-preview}"
 shift || true
 EXTRA=("$@")
-STAGE="dev"
+STAGE="$IDEABOARD_STAGE"  # dev, or prod when IDEABOARD_STAGE=prod is set
 case "$ACTION" in preview|up) ;; *) echo "usage: $0 [preview|up]" >&2; exit 2 ;; esac
 
 require_account "$STAGE"

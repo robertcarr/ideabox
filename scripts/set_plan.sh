@@ -12,7 +12,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"
 source "$DIR/lib/aws_guard.sh"
 
-STAGE="dev"
+STAGE="$IDEABOARD_STAGE"  # dev, or prod when IDEABOARD_STAGE=prod is set
 ACTION="${1:-}"
 EMAIL="${2:-}"
 USAGE="usage: $0 show|pro|founding|free|trial EMAIL, or $0 founding-count"

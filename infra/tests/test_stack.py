@@ -331,3 +331,39 @@ def test_product_name_reaches_people_but_not_resource_names():
     # Renaming must never recreate infrastructure: names keep the code name.
     assert pool["name"] == "ideaboard-dev-users"
     assert one(resources, "aws:dynamodb/table:Table")["name"] == "ideaboard-dev"
+
+
+# ---- Prod and the site's own domain -----------------------------------------------------------
+
+PROD = "895130880733"
+
+
+def test_prod_never_lets_localhost_sign_in_or_call_the_api():
+    resources = synth(stage="prod", account_id=PROD)
+    client = one(resources, "aws:cognito/userPoolClient:UserPoolClient")
+    assert not any("localhost" in str(u) for u in client["callbackUrls"] + client["logoutUrls"])
+    cors = one(resources, "aws:apigatewayv2/api:Api")["corsConfiguration"]["allowOrigins"]
+    assert not any("localhost" in str(o) for o in cors)
+    dev_client = one(synth(), "aws:cognito/userPoolClient:UserPoolClient")
+    assert "http://localhost:5173/auth/callback" in dev_client["callbackUrls"]  # dev keeps it for npm run dev
+
+
+def test_the_domain_serves_the_site_and_www_goes_to_the_bare_domain():
+    resources = synth(stage="prod", account_id=PROD, domain="floatyard.net")
+    assoc = one(resources, "aws:amplify/domainAssociation:DomainAssociation")
+    assert assoc["domainName"] == "floatyard.net"
+    assert sorted(d["prefix"] for d in assoc["subDomains"]) == ["", "www"]
+    rules = one(resources, "aws:amplify/app:App")["customRules"]
+    assert rules[0] == {"source": "https://www.floatyard.net", "target": "https://floatyard.net", "status": "301"}
+    client = one(resources, "aws:cognito/userPoolClient:UserPoolClient")
+    assert "https://floatyard.net/auth/callback" in client["callbackUrls"]
+    assert "https://floatyard.net" in one(resources, "aws:apigatewayv2/api:Api")["corsConfiguration"]["allowOrigins"]
+    api = next(r.inputs for r in of_type(resources, "aws:lambda/function:Function") if r.name.endswith("-api-fn"))
+    assert api["environment"]["variables"]["APP_URL"] == "https://floatyard.net"  # checkout returns here
+    assert not of_type(synth(), "aws:amplify/domainAssociation:DomainAssociation")  # dev: Amplify address only
+
+
+def test_prod_protects_its_data():
+    resources = synth(stage="prod", account_id=PROD)
+    assert one(resources, "aws:dynamodb/table:Table")["deletionProtectionEnabled"] is True
+    assert one(resources, "aws:cognito/userPool:UserPool")["deletionProtection"] == "ACTIVE"

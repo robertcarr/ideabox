@@ -7,7 +7,7 @@ import pulumi
 import pulumi_aws as aws
 
 from .auth import Auth
-from .settings import BACKEND_BUILD, LOCAL_DEV_ORIGIN, Settings
+from .settings import BACKEND_BUILD, Settings
 
 RUNTIME = "python3.12"
 ARCH = "arm64"
@@ -78,6 +78,7 @@ def create_api(
     table: aws.dynamodb.Table,
     auth: Auth,
     web_url: pulumi.Input[str],
+    app_urls: list[pulumi.Input[str]],
 ) -> Api:
     layer = aws.lambda_.LayerVersion(
         f"{s.prefix}-core-layer",
@@ -172,7 +173,7 @@ def create_api(
         timeout=ASSISTANT_TIMEOUT,
     )
 
-    origins = [LOCAL_DEV_ORIGIN, web_url]
+    origins = app_urls
     function = _function(
         s,
         "api",

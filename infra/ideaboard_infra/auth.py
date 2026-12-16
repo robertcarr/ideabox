@@ -8,7 +8,7 @@ import pulumi_aws as aws
 from pulumi_aws import cognito
 
 from . import login_branding
-from .settings import LOCAL_DEV_ORIGIN, Settings
+from .settings import Settings
 
 PLATFORM_ADMIN_GROUP = "platform-admins"
 
@@ -21,7 +21,7 @@ class Auth:
     issuer: pulumi.Output[str]
 
 
-def create_auth(s: Settings, web_url: pulumi.Input[str]) -> Auth:
+def create_auth(s: Settings, app_urls: list[pulumi.Input[str]]) -> Auth:
     pool = aws.cognito.UserPool(
         f"{s.prefix}-users",
         name=f"{s.prefix}-users",
@@ -89,7 +89,6 @@ def create_auth(s: Settings, web_url: pulumi.Input[str]) -> Auth:
         providers.append("Google")
         depends.append(google)
 
-    app_urls = [LOCAL_DEV_ORIGIN, web_url]
     client = aws.cognito.UserPoolClient(
         f"{s.prefix}-web-client",
         name=f"{s.prefix}-web",

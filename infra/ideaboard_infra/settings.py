@@ -33,6 +33,14 @@ class Settings:
     ai_model: str = ""
     ai_fallback_model: str = ""
     ai_daily_questions: int = 50
+    # The site's own domain (e.g. floatyard.net), served by Amplify; its Route 53 zone must be in
+    # this account. None: the Amplify address only.
+    domain: str | None = None
+
+    @property
+    def dev_origins(self) -> list[str]:
+        """Addresses for local development (npm run dev), allowed to sign in and call the API, but never in prod."""
+        return [] if self.is_prod else [LOCAL_DEV_ORIGIN]
 
     @property
     def models(self) -> tuple[str, str]:
