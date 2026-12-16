@@ -119,15 +119,23 @@ function NameInBar({
     // Up to two lines, so names stay readable on narrow cards.
     <Typography
       variant="body2"
+      lang="en"
       sx={{
         fontWeight: 600,
         color: name ? 'text.primary' : 'text.secondary',
         textAlign: 'left',
         overflow: 'hidden',
-        display: '-webkit-box',
-        WebkitLineClamp: 2,
-        WebkitBoxOrient: 'vertical',
-        overflowWrap: 'anywhere',
+        ...(name
+          ? {
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              // Wrap at spaces; a word too long for the bar is hyphenated where the browser can.
+              hyphens: 'auto',
+              overflowWrap: 'break-word',
+            }
+          : // The placeholder (the kind's name) stays on one line: "Remind…", never "Reminde / r".
+            { whiteSpace: 'nowrap', textOverflow: 'ellipsis' }),
       }}
     >
       {name || placeholder}

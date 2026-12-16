@@ -17,3 +17,4 @@ backend/build/
 .venv/
 .ruff_cache/
 frontend/.env.*.local
+.screens-raw/
