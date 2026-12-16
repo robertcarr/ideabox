@@ -81,3 +81,54 @@ describe('the trial on the homepage', () => {
     expect(TRIAL_DAYS).toBe(7);
   });
 });
+
+describe('paying with Stripe', () => {
+  const BILLING_NONE = { subscribed: false, status: null, plan: null, interval: null, canManage: false };
+
+  function withBilling(over: Partial<PlanOverview>, extra: Partial<DataApi>) {
+    return render(
+      <ThemeProvider theme={theme}>
+        <DataApiContext.Provider value={{ ...localDataApi, getPlan: async () => overview(over), ...extra }}>
+          <PlanDialog open onClose={() => {}} />
+        </DataApiContext.Provider>
+      </ThemeProvider>,
+    );
+  }
+
+  it('offers Founding Pro while spots last, then Pro, monthly or yearly, through Stripe checkout', async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    let fail = true;
+    const startCheckout = async (plan: 'pro' | 'founding', interval: 'month' | 'year') => {
+      calls.push(`${plan}/${interval}`);
+      if (fail) throw new Error('All founding spots are taken. Pro is still available.');
+      return 'about:blank#checkout';
+    };
+    withBilling({ billing: BILLING_NONE, foundingLeft: 37 }, { startCheckout, openBillingPortal: async () => '' });
+    expect(await screen.findByText('37 of 100 founding spots left: Pro at half price for as long as you stay subscribed.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yearly (2 months free)' }));
+    await user.click(screen.getByRole('button', { name: 'Get Founding Pro: US$60 a year' }));
+    expect(await screen.findByText('All founding spots are taken. Pro is still available.')).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Get Pro: US$120 a year' }));
+    expect(calls).toEqual(['founding/year', 'pro/year']);
+  });
+
+  it('sends subscribers to Stripe to manage billing, and says when a card failed', async () => {
+    const user = userEvent.setup();
+    let opened = 0;
+    withBilling(
+      { plan: PRO, onTrial: false, trialEndsAt: null, billing: { subscribed: true, status: 'past_due', plan: 'pro', interval: 'month', canManage: true }, foundingLeft: 10 },
+      { startCheckout: async () => '', openBillingPortal: async () => (opened++, 'about:blank#portal') },
+    );
+    expect(await screen.findByText(/You pay for Pro monthly through Stripe\. Your last payment did not go through/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Get Founding Pro/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Manage billing' }));
+    expect(opened).toBe(1);
+  });
+
+  it('without payments set up, says payment is coming soon', async () => {
+    withBilling({ billing: null }, {});
+    expect(await screen.findByText(/Online payment is coming soon/)).toBeInTheDocument();
+  });
+});

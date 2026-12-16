@@ -99,6 +99,27 @@ AWS_PROFILE=ideabox-dev scripts/set_plan.sh founding-count               # spots
 
 **Founding members:** the first 100 subscribers (`FOUNDING_SEATS` in `backend/src/ideaboard_core/plans.py`) get *Founding Pro*: Pro's allowances at half price (US$6 a month, US$60 a year) for as long as they stay subscribed. A spot is counted together with the plan change, so the count never passes the limit or counts anyone twice, and it is not given back if they leave. The homepage shows the real number left (public `GET /founding`) and hides the offer once all are taken.
 
+## Payments (Stripe)
+
+People pay on Stripe's hosted checkout from *Plan & usage* (`POST /billing/checkout`), and manage or cancel on Stripe's billing page (`POST /billing/portal`). Stripe's webhook (`POST /billing/webhook`, public but signature-checked) is the only thing that changes a paid plan: an active subscription puts them on Pro or Founding Pro, a cancelled or unpaid one moves them to Free. Code: `backend/src/ideaboard_core/billing.py`.
+
+Setting up a stage's Stripe account (dev uses **test mode**):
+
+1. Deploy once, so the empty secrets `ideaboard-<stage>/stripe-secret-key` and `ideaboard-<stage>/stripe-webhook-secret` exist.
+2. Put the Stripe secret key in its secret:
+   ```bash
+   read -rs -p "Stripe secret key: " KEY && echo && \
+     AWS_PROFILE=ideabox-dev aws secretsmanager put-secret-value --region us-west-2 \
+       --secret-id ideaboard-dev/stripe-secret-key --secret-string "$KEY" && unset KEY
+   ```
+3. Make the products, prices, webhook endpoint and portal settings (safe to run again; refuses live keys without `--live`; stores the webhook signing secret itself):
+   ```bash
+   cd backend && AWS_PROFILE=ideabox-dev uv run python ../scripts/stripe_setup.py
+   ```
+4. The API reads the keys when a Lambda instance starts: after step 2 or 3, deploy again (or wait for new instances).
+
+Prices come from `PLANS` in `plans.py`, under lookup keys `floatyard_<plan>_<interval>`; change an amount there and run step 3 again. Test cards: `4242 4242 4242 4242`, any future date and CVC.
+
 ## Making someone a platform admin
 
 ```bash

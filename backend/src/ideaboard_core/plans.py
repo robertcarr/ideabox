@@ -194,6 +194,21 @@ class PlanStore:
             return False
         return True
 
+    def keep_founding_price(self, user_id: str, *, source: str, updated_by: str) -> None:
+        """Founding Pro without counting a spot: only for someone who paid the founding price at
+        checkout as the last spot went to someone else (billing.py). Everyone else uses
+        claim_founding_seat."""
+        self.table.put_item(
+            Item={
+                "PK": f"USER#{user_id}",
+                "SK": "PLAN",
+                "plan": "founding",
+                "source": source,
+                "updatedAt": _iso(_now()),
+                "updatedBy": updated_by,
+            }
+        )
+
     # ---- AI allowance -------------------------------------------------------------------
 
     def ai_usage(self, user_id: str, now: datetime | None = None) -> dict[str, int]:

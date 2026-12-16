@@ -95,6 +95,8 @@ export function createRemoteApi(request: ApiClient): DataApi {
       return q.answer;
     },
     getPlan: async () => (await request<{ plan: PlanOverview }>('/me/plan')).plan,
+    startCheckout: async (plan, interval) => (await request<{ url: string }>('/billing/checkout', json('POST', { plan, interval }))).url,
+    openBillingPortal: async () => (await request<{ url: string }>('/billing/portal', json('POST', {}))).url,
     previewLink: async (url) => (await request<{ preview: LinkPreview }>('/links/preview', json('POST', { url }))).preview,
     getAiProfile: async () => (await request<{ aiProfile: AiProfile }>('/me/ai-profile')).aiProfile,
     getTour: async () => (await request<{ tour: TourState }>('/me/tour')).tour,

@@ -35,6 +35,10 @@ class Settings:
     assistant_function: str = ""
     # Secrets Manager secret holding the provider's API key (Anthropic's API only).
     ai_api_key_secret: str = ""
+    # Payments (Stripe): where the app lives (for checkout return links) and the secrets' ARNs.
+    app_url: str = ""
+    stripe_secret_key_secret: str = ""
+    stripe_webhook_secret_secret: str = ""
 
     @property
     def is_prod(self) -> bool:
@@ -59,4 +63,7 @@ def get_settings() -> Settings:
         ai_region=os.environ.get("AI_REGION", "").strip() or os.environ.get("AWS_REGION", "us-west-2"),
         ai_daily_questions=int(os.environ.get("AI_DAILY_QUESTIONS", "") or DEFAULT_AI_DAILY_QUESTIONS),
         assistant_function=os.environ.get("ASSISTANT_FUNCTION", ""),
+        app_url=os.environ.get("APP_URL", "").rstrip("/"),
+        stripe_secret_key_secret=os.environ.get("STRIPE_SECRET_KEY_SECRET", ""),
+        stripe_webhook_secret_secret=os.environ.get("STRIPE_WEBHOOK_SECRET_SECRET", ""),
     )

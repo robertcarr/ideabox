@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { AuthGate, AuthProvider } from './components/auth/AuthProvider';
 import { HomeView } from './components/home/HomeView';
 import { IdeaView } from './components/IdeaView';
+import { BillingReturnNotice } from './components/shell/BillingReturnNotice';
 import { FeedbackButton } from './components/shell/FeedbackButton';
 import { HOME, TopBar } from './components/shell/TopBar';
 import { ErrorState, LoadingState } from './components/StateViews';
@@ -75,6 +76,7 @@ function Workspace() {
           ))}
         <FeedbackButton view={idea ? 'idea' : 'home'} />
         <FirstRunTour />
+        <BillingReturnNotice />
     </Box>
     </TourProvider>
   );

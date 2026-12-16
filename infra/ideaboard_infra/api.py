@@ -19,6 +19,10 @@ ASSISTANT_TIMEOUT = 120
 ROUTES: list[tuple[str, bool]] = [
     ("GET /health", False),
     ("GET /founding", False),
+    # Called by Stripe, not by people: every call is checked against Stripe's signature instead.
+    ("POST /billing/webhook", False),
+    ("POST /billing/checkout", True),
+    ("POST /billing/portal", True),
     ("GET /me", True),
     ("GET /dashboard", True),
     ("GET /ideas", True),
@@ -51,6 +55,8 @@ class Api:
     function: aws.lambda_.Function
     layer: aws.lambda_.LayerVersion
     ai_api_key_secret: aws.secretsmanager.Secret
+    stripe_secret_key: aws.secretsmanager.Secret
+    stripe_webhook_secret: aws.secretsmanager.Secret
 
 
 def _artifact(path: str) -> pulumi.FileArchive:
@@ -114,6 +120,23 @@ def create_api(
     )
     model, fallback_model = s.models
 
+    # Stripe (payments): the secret API key and the webhook signing secret. Created empty and filled
+    # in by hand and by scripts/stripe_setup.py, so neither passes through code, config or Pulumi state.
+    stripe_secret_key = aws.secretsmanager.Secret(
+        f"{s.prefix}-stripe-secret-key",
+        name=f"{s.prefix}/stripe-secret-key",
+        description="Stripe secret API key (test mode on dev)",
+        kms_key_id=key.arn,
+        recovery_window_in_days=7,
+    )
+    stripe_webhook_secret = aws.secretsmanager.Secret(
+        f"{s.prefix}-stripe-webhook-secret",
+        name=f"{s.prefix}/stripe-webhook-secret",
+        description="Signing secret of the Stripe webhook endpoint (POST /billing/webhook)",
+        kms_key_id=key.arn,
+        recovery_window_in_days=7,
+    )
+
     # Answers questions with the configured model; started by the API, never called directly.
     assistant = _function(
         s,
@@ -159,10 +182,18 @@ def create_api(
         statements=[
             table_access,
             {"Effect": "Allow", "Action": ["lambda:InvokeFunction"], "Resource": assistant.arn},
+            {
+                "Effect": "Allow",
+                "Action": ["secretsmanager:GetSecretValue"],
+                "Resource": [stripe_secret_key.arn, stripe_webhook_secret.arn],
+            },
         ],
         env={
             **common_env,
             "ALLOWED_ORIGINS": pulumi.Output.all(*origins).apply(lambda o: ",".join(o)),
+            "APP_URL": web_url,
+            "STRIPE_SECRET_KEY_SECRET": stripe_secret_key.arn,
+            "STRIPE_WEBHOOK_SECRET_SECRET": stripe_webhook_secret.arn,
             "ASSISTANT_FUNCTION": assistant.name,
             "AI_DAILY_QUESTIONS": str(s.ai_daily_questions),
             "POWERTOOLS_SERVICE_NAME": "api",
@@ -257,7 +288,14 @@ def create_api(
         source_arn=http.execution_arn.apply(lambda arn: f"{arn}/*/*"),
     )
 
-    return Api(url=http.api_endpoint, function=function, layer=layer, ai_api_key_secret=ai_api_key_secret)
+    return Api(
+        url=http.api_endpoint,
+        function=function,
+        layer=layer,
+        ai_api_key_secret=ai_api_key_secret,
+        stripe_secret_key=stripe_secret_key,
+        stripe_webhook_secret=stripe_webhook_secret,
+    )
 
 
 # Cross-region inference profile ids start with a geography, e.g. "us.amazon.ergo-1.0".

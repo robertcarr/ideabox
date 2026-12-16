@@ -1,6 +1,7 @@
 import CheckIcon from '@mui/icons-material/Check';
-import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useEffect, useId, useState } from 'react';
+import { FOUNDING_PLAN, FOUNDING_SEATS } from '../../config/plans';
 import { useDataApi } from '../../hooks/dataApi';
 import type { PlanInfo, PlanOverview } from '../../lib/dataApi';
 import { ErrorState, LoadingState } from '../StateViews';
@@ -81,6 +82,92 @@ function PlanCard({ plan, current }: { plan: PlanInfo; current: boolean }) {
   );
 }
 
+/**
+ * Paying for a plan: Stripe's checkout for Pro or Founding Pro (while spots last), or Stripe's
+ * billing page once subscribed. The plan itself changes when Stripe confirms the payment.
+ */
+function Subscribe({ data }: { data: PlanOverview }) {
+  const api = useDataApi();
+  const [period, setPeriod] = useState<'month' | 'year'>('month');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const pro = data.plans.find((p) => p.id === 'pro');
+  const billing = data.billing;
+  const { startCheckout, openBillingPortal } = api;
+
+  if (!startCheckout || !openBillingPortal || !billing || !pro) {
+    return data.plan.id === 'free' || data.onTrial ? (
+      <Typography variant="body2" color="text.secondary">
+        Online payment is coming soon. Until then, ask us and we will move your account to Pro.
+      </Typography>
+    ) : null;
+  }
+
+  const go = async (key: string, open: () => Promise<string>) => {
+    setBusy(key);
+    setError(null);
+    try {
+      window.location.assign(await open());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Stripe could not be reached. Please try again.');
+      setBusy(null);
+    }
+  };
+  const yearly = period === 'year';
+  const amount = (p: PlanInfo) => (yearly ? `US$${p.priceYear} a year` : `US$${p.priceMonth} a month`);
+  const foundingLeft = data.foundingLeft ?? 0;
+
+  if (billing.subscribed) {
+    return (
+      <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+        <Typography variant="body2">
+          You pay for {billing.plan === 'founding' ? FOUNDING_PLAN.name : pro.name} {billing.interval === 'year' ? 'yearly' : 'monthly'} through Stripe.
+          {billing.status === 'past_due' && ' Your last payment did not go through: please update your card.'}
+        </Typography>
+        <Button variant="outlined" loading={busy === 'portal'} onClick={() => void go('portal', openBillingPortal)}>
+          Manage billing
+        </Button>
+        <Typography variant="caption" color="text.secondary">
+          Change your card, see invoices or cancel, on Stripe's secure page.
+        </Typography>
+        {error && <Alert severity="error">{error}</Alert>}
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+      <ToggleButtonGroup exclusive size="small" value={period} onChange={(_, v: 'month' | 'year' | null) => v && setPeriod(v)} aria-label="Billing period">
+        <ToggleButton value="month" sx={{ textTransform: 'none', px: 2 }}>
+          Monthly
+        </ToggleButton>
+        <ToggleButton value="year" sx={{ textTransform: 'none', px: 2 }}>
+          Yearly (2 months free)
+        </ToggleButton>
+      </ToggleButtonGroup>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+        {foundingLeft > 0 && (
+          <Button variant="contained" loading={busy === 'founding'} disabled={Boolean(busy)} onClick={() => void go('founding', () => startCheckout('founding', period))}>
+            Get Founding Pro: {amount(FOUNDING_PLAN)}
+          </Button>
+        )}
+        <Button variant={foundingLeft > 0 ? 'outlined' : 'contained'} loading={busy === 'pro'} disabled={Boolean(busy)} onClick={() => void go('pro', () => startCheckout('pro', period))}>
+          Get Pro: {amount(pro)}
+        </Button>
+      </Stack>
+      {foundingLeft > 0 && (
+        <Typography variant="body2" color="text.secondary">
+          {foundingLeft} of {FOUNDING_SEATS} founding spots left: Pro at half price for as long as you stay subscribed.
+        </Typography>
+      )}
+      <Typography variant="caption" color="text.secondary">
+        Secure checkout by Stripe. Cancel anytime from Manage billing.
+      </Typography>
+      {error && <Alert severity="error">{error}</Alert>}
+    </Stack>
+  );
+}
+
 /** The person's plan, their AI allowance and use, and the plans on offer. */
 export function PlanDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const api = useDataApi();
@@ -108,7 +195,6 @@ export function PlanDialog({ open, onClose }: { open: boolean; onClose: () => vo
     };
   }, [open, api, attempt]);
 
-  const pro = data?.plans.find((p) => p.id === 'pro');
   const onFree = data?.plan.id === 'free';
 
   return (
@@ -142,15 +228,11 @@ export function PlanDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 Plans
               </Typography>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                {data.plans.map((p) => (
+                {(data.plan.id === 'founding' ? [...data.plans, data.plan] : data.plans).map((p) => (
                   <PlanCard key={p.id} plan={p} current={p.id === data.plan.id && !data.onTrial} />
                 ))}
               </Stack>
-              {(onFree || data.onTrial) && pro && (
-                <Typography variant="body2" color="text.secondary">
-                  Online payment is coming soon. Until then, ask us and we will move your account to {pro.name}.
-                </Typography>
-              )}
+              <Subscribe data={data} />
             </Stack>
           </Stack>
         )}
