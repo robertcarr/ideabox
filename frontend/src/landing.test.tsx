@@ -51,7 +51,7 @@ describe('homepage', () => {
 
   it('describes the hero graphic in one label and hides its decorative parts', () => {
     renderAt('/welcome');
-    const art = screen.getByRole('img', { name: /A desk in Ideaboard with a note, sticky notes/ });
+    const art = screen.getByRole('img', { name: /A desk in Floatyard with a note, sticky notes/ });
     expect(art.firstElementChild).toHaveAttribute('aria-hidden', 'true');
   });
 

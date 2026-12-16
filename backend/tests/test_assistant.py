@@ -310,6 +310,41 @@ def test_worker_puts_the_item_in_front_of_the_model(worker, store):
     assert AssistantStore("ideaboard-test").get("dana", q["id"])["answer"]["text"] == "- Weather\n- Stall fees"
 
 
+# ---- Questions from an idea's assistant bar --------------------------------------------------
+
+
+def test_api_takes_a_question_about_one_of_the_askers_ideas(assistant_api):
+    api = assistant_api
+    idea_id = req(api, "POST", "/ideas", {"title": "Jam shop"})[1]["idea"]["id"]
+    status, body = req(api, "POST", "/assistant/questions", {"question": "What next?", "about": {"ideaId": idea_id}})
+    assert status == 202
+    assert AssistantStore("ideaboard-test").about("dana", body["question"]["id"]) == {"ideaId": idea_id}
+    # Not someone else's idea, and not one that does not exist.
+    assert req(api, "POST", "/assistant/questions", {"question": "Hi", "about": {"ideaId": idea_id}}, who=SAM)[0] == 404
+    assert req(api, "POST", "/assistant/questions", {"question": "Hi", "about": {"ideaId": "nope"}})[0] == 404
+
+
+def test_a_desk_question_is_about_that_idea_and_may_suggest_items_on_it(worker, store):
+    idea = store.create_idea("dana", "Jam shop")
+    qs = AssistantStore("ideaboard-test")
+    client = FakeClaude(
+        reply(note_call(idea["id"], "Next steps", "s1"), stop="tool_use"), reply(text("Added a note with next steps."))
+    )
+    q = qs.create("dana", "What should I do next?", about={"ideaId": idea["id"]})
+    assert worker.run({"userId": "dana", "questionId": q["id"]}, client) == "done"
+    asked = client.requests[0]["messages"][0]["content"]
+    assert f'their idea "Jam shop" (idea id {idea["id"]})' in asked and "What they ask: What should I do next?" in asked
+    assert "suggest_item" in [t["name"] for t in client.requests[0]["tools"]]
+    answer = qs.get("dana", q["id"])["answer"]
+    assert answer["suggested"][0] | {"itemId": ""} == {"ideaId": idea["id"], "itemId": "", "kind": "note"}
+    assert [i for i in store.list_items("dana", idea["id"]) if i.get("pending")][0]["title"] == "Next steps"
+
+
+def test_a_desk_question_about_a_deleted_idea_ends_with_an_error(worker, store):
+    q = AssistantStore("ideaboard-test").create("dana", "Hi", about={"ideaId": "gone"})
+    assert worker.run({"userId": "dana", "questionId": q["id"]}, FakeClaude()) == "error"
+
+
 def test_a_question_about_a_deleted_item_ends_with_an_error(worker, store):
     idea = store.create_idea("dana", "Jam shop")
     q = AssistantStore("ideaboard-test").create("dana", "Hi", about={"ideaId": idea["id"], "itemId": "gone"})

@@ -39,6 +39,8 @@ export interface UseDesk {
   keepItem: (id: ID) => void;
   discardItem: (id: ID) => void;
   addSuggestions: (inputs: NewDeskItem[], at: Point) => Promise<void>;
+  /** Brings items the server added (the AI's suggestions) onto the desk, leaving everything else as it is. */
+  fetchAdded: (ids: ID[]) => Promise<void>;
   /** Scales an image down, then adds it to the desk. */
   addImage: (file: Blob, at: Point) => Promise<DeskItem | null>;
   applyMoves: (moves: AssistantMove[]) => void;
@@ -256,6 +258,20 @@ export function useDesk(ideaId: ID): UseDesk {
     [api, ideaId, fail],
   );
 
+  const fetchAdded = useCallback(
+    async (ids: ID[]) => {
+      if (!ids.length) return;
+      const wanted = new Set(ids);
+      const fresh = (await api.listItems(ideaId)).filter((i) => wanted.has(i.id));
+      setItems((current) => {
+        const have = new Set(current.map((i) => i.id));
+        const added = fresh.filter((i) => !have.has(i.id));
+        return added.length ? [...current, ...added] : current;
+      });
+    },
+    [api, ideaId],
+  );
+
   const addSuggestions = useCallback(
     async (inputs: NewDeskItem[], at: Point) => {
       let offset = 0;
@@ -388,6 +404,7 @@ export function useDesk(ideaId: ID): UseDesk {
     clearSaveError: useCallback(() => setSaveError(null), []),
     lastRemoved,
     reload,
+    fetchAdded,
     addItem,
     updateItem,
     moveItem,

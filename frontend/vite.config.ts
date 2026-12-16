@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
   // .env.production.local; any other build gets this default, so the page title never shows
   // an unreplaced %VITE_APP_NAME%. Only fill it in when nothing else did: values already in
   // the process environment would override the .env files.
-  if (!env.VITE_APP_NAME) process.env.VITE_APP_NAME = 'Ideaboard'
+  if (!env.VITE_APP_NAME) process.env.VITE_APP_NAME = 'Floatyard'
   // What is running, shown in the top bar (src/config/build.ts): the product version from
   // package.json, the commit (deploy_frontend.sh passes it as VITE_APP_VERSION) and the build time.
   const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }

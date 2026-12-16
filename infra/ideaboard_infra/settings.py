@@ -26,7 +26,7 @@ class Settings:
     google_client_id: str | None = None
     google_client_secret: pulumi.Input[str] | None = None
     # Public product name. Resource names keep the code name "ideaboard" so a rename never recreates them.
-    app_name: str = "Ideaboard"
+    app_name: str = "Floatyard"
     # The assistant: which provider serves Claude ("bedrock" or "anthropic"), and which models.
     # Empty model names mean that provider's defaults (AI_MODELS); names differ by provider.
     ai_provider: str = DEFAULT_AI_PROVIDER

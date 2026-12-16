@@ -33,7 +33,7 @@ export interface DataApi {
    * Asks the AI assistant about the person's ideas, or about one desk item (`about`). Absent
    * without a backend: Home and the item sparkle button then answer with built-in rules instead.
    */
-  askAssistant?: (question: string, about?: { ideaId: string; itemId: string }) => Promise<AssistantReply>;
+  askAssistant?: (question: string, about?: { ideaId: string; itemId?: string }) => Promise<AssistantReply>;
   /** The person's plan, trial and AI allowance. Absent without a backend (local use has no plans). */
   getPlan?: () => Promise<PlanOverview>;
   /** Sends product feedback (the feedback button). */

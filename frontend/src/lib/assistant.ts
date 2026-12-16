@@ -44,6 +44,15 @@ export const QUICK_PROMPTS = [
   'Summarize this idea',
 ] as const;
 
+/** Quick requests when the AI model answers (signed in): it reads the desk and can add items as suggestions. */
+export const AI_QUICK_PROMPTS = [
+  'What should I do next?',
+  'Turn open questions into to-dos',
+  'Draft a timeline',
+  'What are the biggest risks?',
+  'Summarize this idea',
+] as const;
+
 export async function askAssistant(ctx: AssistantContext, prompt: string): Promise<AssistantResult> {
   await simulateNetwork();
   const p = prompt.toLowerCase();

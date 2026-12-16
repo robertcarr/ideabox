@@ -142,10 +142,11 @@ class AiProfile(BaseModel):
 
 
 class QuestionAbout(BaseModel):
-    """The desk item a question is about (the sparkle button on an item)."""
+    """What a question is about: one idea's desk (its assistant bar), or one item on it (the
+    sparkle button on the item)."""
 
     ideaId: str = Field(min_length=1, max_length=200)
-    itemId: str = Field(min_length=1, max_length=200)
+    itemId: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class NewQuestion(BaseModel):
@@ -336,9 +337,14 @@ def ask_question() -> Response:
     if not settings.assistant_function:
         raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "assistant_unavailable", "The assistant is not set up here yet.")
     user = _user()
-    about = body.about.model_dump() if body.about else None
-    if about and not any(i["id"] == about["itemId"] for i in get_store().list_items(user, about["ideaId"])):
-        raise NotFound("No such item.")  # someone else's idea looks exactly like a missing one
+    about = body.about.model_dump(exclude_none=True) if body.about else None
+    if about:
+        # Someone else's idea looks exactly like a missing one (list_items and get_idea raise NotFound).
+        if about.get("itemId"):
+            if not any(i["id"] == about["itemId"] for i in get_store().list_items(user, about["ideaId"])):
+                raise NotFound("No such item.")
+        else:
+            get_store().get_idea(user, about["ideaId"])
     try:
         get_plans().take_ai_slot(user, safety_daily_cap=settings.ai_daily_questions)
     except AiLimitReached as err:
