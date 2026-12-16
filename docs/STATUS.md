@@ -1,6 +1,6 @@
 # Status: where things stand and how to pick up
 
-Last updated: **2026-12-16**. Dev runs branch `feature/desk-assistant-llm` (not merged yet): Floatyard name, Claude Haiku 5.5 on Anthropic's API, and the desk assistant bar on the model (desk and item questions checked on dev 2026-12-16). `main` is at `45aafa4`.
+Last updated: **2026-12-16**. `main` at `345a46f` (pushed), deployed to dev, same code: Floatyard name, Claude Haiku 5.5 on Anthropic's API, and the desk assistant bar on the model (desk and item questions checked on dev 2026-12-16).
 Update this page whenever a milestone moves or something is deployed.
 
 ## In one paragraph
