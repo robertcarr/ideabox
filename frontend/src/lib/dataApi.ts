@@ -36,6 +36,8 @@ export interface DataApi {
   askAssistant?: (question: string, about?: { ideaId: string; itemId?: string }) => Promise<AssistantReply>;
   /** The person's plan, trial and AI allowance. Absent without a backend (local use has no plans). */
   getPlan?: () => Promise<PlanOverview>;
+  /** Reads a web page for a link card: title, picture and a short summary. Absent without a backend. */
+  previewLink?: (url: string) => Promise<LinkPreview>;
   /** Sends product feedback (the feedback button). */
   sendFeedback(input: FeedbackInput): Promise<void>;
   /** The person's own prompt for the AI coach: who they are, how they work, what they want. */
@@ -64,6 +66,14 @@ export interface PlanOverview {
   resets: { day: string; month: string };
   /** Every plan on offer, for comparison. */
   plans: PlanInfo[];
+}
+
+export interface LinkPreview {
+  title: string;
+  summary: string;
+  summaryBy: '' | 'ai' | 'page';
+  image: string;
+  siteName: string;
 }
 
 export interface AssistantReply {

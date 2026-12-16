@@ -9,6 +9,10 @@
  * public mShots service, which means the addresses people add are sent to it.
  * Set VITE_LINK_SNAPSHOTS=off to keep links private (a plain card is shown).
  * Production should use our own Lambda (headless Chromium) that saves snapshots to S3.
+ *
+ * Signed in, a link card first reads its page on the server (POST /links/preview,
+ * backend/src/ideaboard_core/web_page.py and link_preview.py): the page's own picture is
+ * shown instead of the snapshot, with a short AI summary. The snapshot is the fallback.
  */
 
 export type SnapshotProvider = 'mshots' | 'off';

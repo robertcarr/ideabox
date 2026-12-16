@@ -18,8 +18,10 @@ from ideaboard_core.assistant_store import AssistantStore
 from ideaboard_core.auth import Principal
 from ideaboard_core.config import get_settings
 from ideaboard_core.desk_store import DeskStore
+from ideaboard_core.link_preview import preview
 from ideaboard_core.plugins import default_registry
 from ideaboard_core.plugins.base import ToolContext
+from ideaboard_core.web_page import PageError
 
 logger = Logger(service="assistant")
 
@@ -101,4 +103,15 @@ def run(event: dict[str, Any], client: Any) -> str:
 
 @logger.inject_lambda_context
 def handler(event: dict[str, Any], context: LambdaContext) -> dict[str, Any]:
+    if event.get("task") == "link_preview":
+        return link_preview(event, get_client)
     return {"status": run(event, get_client)}
+
+
+def link_preview(event: dict[str, Any], client: Any) -> dict[str, Any]:
+    """A link card's preview, for the API Lambda (which waits for it): {"preview": ...} or {"error": message}."""
+    try:
+        return {"preview": preview(str(event["url"]), client, get_settings().ai_model)}
+    except PageError as err:
+        logger.info("Link preview: page not readable", extra={"reason": str(err)})
+        return {"error": str(err)}

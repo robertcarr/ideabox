@@ -154,6 +154,10 @@ class NewQuestion(BaseModel):
     about: QuestionAbout | None = None
 
 
+class LinkPreviewRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2_000)
+
+
 class ItemPatch(BaseModel):
     patch: dict[str, Any]
     version: int | None = Field(default=None, ge=1)
@@ -357,6 +361,41 @@ def ask_question() -> Response:
         Payload=json.dumps({"userId": user, "questionId": question["id"]}).encode(),
     )
     return _json(HTTPStatus.ACCEPTED, {"question": question})
+
+
+# ---- Link previews ---------------------------------------------------------------------------
+
+
+@app.post("/links/preview")
+@tracer.capture_method
+def preview_link() -> Response:
+    """A link card's preview: the page's title, picture and a short summary.
+
+    The assistant Lambda reads the page (public addresses only) and writes the summary; this waits
+    for it. A page that cannot be read is a 422 with a message for the person.
+    """
+    body = _body(LinkPreviewRequest)
+    settings = get_settings()
+    if not settings.assistant_function:
+        raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "previews_unavailable", "Link previews are not set up here.")
+    if not body.url.startswith(("http://", "https://")):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "invalid_request", "Only http and https addresses can be previewed.")
+    if not get_plans().take_link_preview(_user()):
+        raise ApiError(
+            HTTPStatus.TOO_MANY_REQUESTS, "preview_limit", "That's enough link previews for today. Try again tomorrow."
+        )
+    out = get_lambda().invoke(
+        FunctionName=settings.assistant_function,
+        InvocationType="RequestResponse",
+        Payload=json.dumps({"task": "link_preview", "url": body.url}).encode(),
+    )
+    result = json.loads(out["Payload"].read() or b"{}")
+    if out.get("FunctionError") or not isinstance(result, dict):
+        logger.error("Link preview failed", extra={"error": result})
+        raise ApiError(HTTPStatus.BAD_GATEWAY, "preview_failed", "The preview could not be made just now.")
+    if "error" in result:
+        raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, "page_unreadable", str(result["error"])[:200])
+    return _json(HTTPStatus.OK, {"preview": result["preview"]})
 
 
 def _limit_message(user: str, err: AiLimitReached) -> str:

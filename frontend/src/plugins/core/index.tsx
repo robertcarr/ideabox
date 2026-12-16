@@ -237,7 +237,7 @@ const link: KindDefinition<'link'> = {
   icon: LinkIcon,
   width: desk.itemWidth.link,
   summary: (i) => i.title || i.url.replace(/^https?:\/\//, ''),
-  toText: (i) => `${i.title}\n${i.url}`,
+  toText: (i) => [i.title, i.summary, i.url].filter(Boolean).join('\n'),
   essentials: (i) => {
     try {
       return i.title ? [new URL(i.url).hostname.replace(/^www\./, '')] : [];
@@ -245,7 +245,7 @@ const link: KindDefinition<'link'> = {
       return [];
     }
   },
-  estimateHeight: () => 340,
+  estimateHeight: (i) => (i.summary ? 420 : 340),
   layoutOrder: 80,
   Body: LinkBody,
   create: () => ({ kind: 'link', url: '', title: '' }),

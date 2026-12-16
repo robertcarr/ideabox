@@ -108,7 +108,21 @@ export type FolderItem = ItemBase & { kind: 'folder'; title: string; entries: Fo
 /** A desk folder: an icon that holds other desk items, for tidying the desk. Not nested; stores no files. */
 export type CollectionItem = ItemBase & { kind: 'collection'; title: string; open?: boolean };
 /** A website. `url` is always an absolute http(s) address (empty until entered). */
-export type LinkItem = ItemBase & { kind: 'link'; url: string; title: string };
+export type LinkItem = ItemBase & {
+  kind: 'link';
+  url: string;
+  title: string;
+  /** The page's preview (signed in), for the address in `previewOf`. */
+  summary?: string;
+  /** Who wrote the summary: the AI model, or the page's own description. */
+  summaryBy?: '' | 'ai' | 'page';
+  /** The page's own preview picture (https). */
+  image?: string;
+  siteName?: string;
+  previewOf?: string;
+  /** Why the page could not be previewed, shown on the card. */
+  previewError?: string;
+};
 
 /**
  * Every kind of desk item, by name. Plugins add their own kinds by extending this

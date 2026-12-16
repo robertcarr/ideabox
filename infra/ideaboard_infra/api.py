@@ -36,6 +36,7 @@ ROUTES: list[tuple[str, bool]] = [
     ("GET /me/plan", True),
     ("POST /assistant/questions", True),
     ("GET /assistant/questions/{questionId}", True),
+    ("POST /links/preview", True),
 ]
 
 
@@ -162,7 +163,7 @@ def create_api(
             "POWERTOOLS_SERVICE_NAME": "api",
         },
         memory=512,
-        timeout=15,
+        timeout=25,  # link previews wait for a page read and a short summary (API Gateway allows 30)
     )
 
     http = aws.apigatewayv2.Api(
