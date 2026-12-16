@@ -112,16 +112,32 @@ export function FirstRunTour() {
         modifiers={[{ name: 'offset', options: { offset: [0, 14] } }, { name: 'flip' }, { name: 'preventOverflow', options: { padding: 12 } }]}
         sx={{ zIndex: (theme) => theme.zIndex.modal - 50 }}
       >
-        <Paper role="dialog" aria-modal="false" aria-labelledby={titleId} aria-describedby={textId} elevation={8} sx={{ width: 320, maxWidth: 'calc(100vw - 24px)', p: 2, borderRadius: 2 }}>
-          <Stack spacing={1}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
+        <Paper
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby={titleId}
+          aria-describedby={textId}
+          elevation={12}
+          sx={(theme) => ({
+            width: 320,
+            maxWidth: 'calc(100vw - 24px)',
+            borderRadius: 2,
+            overflow: 'hidden',
+            // A thick outline in the brand color and a soft glow, so the note stands out among the desk's cards.
+            border: `3px solid ${theme.palette.primary.main}`,
+            boxShadow: `0 0 0 4px ${theme.palette.primary.light}, ${theme.shadows[12]}`,
+          })}
+        >
+          {/* A solid band in the brand color: this is the tour talking, not one of the desk's cards. */}
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', bgcolor: 'primary.main', color: 'primary.contrastText', px: 2, py: 0.5 }}>
+              <Typography variant="caption" sx={{ flex: 1, fontWeight: 700, letterSpacing: 0.3 }}>
                 Tour · {tour.step + 1} of {TOUR_STEPS.length}
               </Typography>
-              <IconButton size="small" aria-label="Close tour" onClick={tour.end} sx={{ mr: -0.75 }}>
+              <IconButton size="small" aria-label="Close tour" onClick={tour.end} sx={{ mr: -0.75, color: 'inherit' }}>
                 <CloseIcon fontSize="small" />
               </IconButton>
-            </Stack>
+          </Stack>
+          <Stack spacing={1} sx={{ p: 2 }}>
             <Typography id={titleId} variant="h3" component="h2">
               {step.title}
             </Typography>
