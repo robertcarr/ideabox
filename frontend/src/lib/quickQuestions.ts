@@ -2,7 +2,9 @@
  * Quick questions on an item's sparkle panel: the app's built-in ones, plus the person's own.
  *
  * A person's question has a short button label, an optional longer question (the label is asked
- * when it is empty), and a scope: every kind of item ('all') or one kind ('note', 'sticky', …).
+ * when it is empty), and a scope: every kind of item ('all') or one kind ('note', 'sticky', …),
+ * or one of the assistant boxes: the desk's assistant bar ('desk') or Home's ('home'). The boxes'
+ * questions are their own: 'all' means all cards, not the boxes.
  * `hideBuiltIn` lists the scopes where the built-in questions are hidden, so the person's own
  * questions replace them there. Saved per person (Settings › Quick questions; the server checks the
  * same limits in backend/src/ideaboard_core/quick_questions.py).
@@ -36,13 +38,38 @@ export interface QuickQuestionButton {
   custom: boolean;
 }
 
-export function builtInHidden(settings: QuickQuestionSettings, kind: string): boolean {
-  return settings.hideBuiltIn.includes('all') || settings.hideBuiltIn.includes(kind);
+/** The assistant boxes with quick questions: the desk's assistant bar and Home's assistant. */
+export const ASSISTANT_SCOPES = ['desk', 'home'] as const;
+export type AssistantScope = (typeof ASSISTANT_SCOPES)[number];
+
+export function isAssistantScope(scope: QuickQuestionScope): scope is AssistantScope {
+  return (ASSISTANT_SCOPES as readonly string[]).includes(scope);
 }
 
-/** The person's own questions that apply to `kind`: those for every item first, then this kind's. */
-export function customQuestionsFor(settings: QuickQuestionSettings, kind: string): QuickQuestion[] {
-  return [...settings.questions.filter((q) => q.scope === 'all'), ...settings.questions.filter((q) => q.scope === kind)];
+export function builtInHidden(settings: QuickQuestionSettings, scope: QuickQuestionScope): boolean {
+  if (isAssistantScope(scope) || scope === 'all') return settings.hideBuiltIn.includes(scope);
+  return settings.hideBuiltIn.includes('all') || settings.hideBuiltIn.includes(scope);
+}
+
+/** The person's own questions for `scope`: for a kind of card, those for all cards first, then the kind's. */
+export function customQuestionsFor(settings: QuickQuestionSettings, scope: QuickQuestionScope): QuickQuestion[] {
+  const own = settings.questions.filter((q) => q.scope === scope);
+  if (isAssistantScope(scope) || scope === 'all') return own;
+  return [...settings.questions.filter((q) => q.scope === 'all'), ...own];
+}
+
+/** One chip on an assistant box: what it says and what it asks. */
+export interface AssistantPrompt {
+  key: string;
+  label: string;
+  prompt: string;
+  custom: boolean;
+}
+
+/** The chips for an assistant box: its built-in questions (unless hidden), then the person's own. */
+export function assistantPromptsFor(settings: QuickQuestionSettings, scope: AssistantScope, builtIn: readonly string[]): AssistantPrompt[] {
+  const base = builtInHidden(settings, scope) ? [] : builtIn.map((p) => ({ key: `builtin-${p}`, label: p, prompt: p, custom: false }));
+  return [...base, ...customQuestionsFor(settings, scope).map((q) => ({ key: q.id, label: q.label, prompt: q.prompt.trim() || q.label, custom: true }))];
 }
 
 /** The buttons for an item of `kind`: built-in ones (unless hidden there), then the person's own. */

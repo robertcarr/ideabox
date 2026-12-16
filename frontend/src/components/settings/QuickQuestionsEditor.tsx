@@ -25,6 +25,7 @@ import {
   QUICK_QUESTION_LIMITS,
   builtInHidden,
   customQuestionsFor,
+  isAssistantScope,
   newQuickQuestionId,
   withBuiltInHidden,
   withQuestion,
@@ -34,10 +35,23 @@ import {
 } from '../../lib/quickQuestions';
 import { findKind } from '../../plugins/registry';
 
-/** Where a question shows, in words: "All cards" or "Note cards". */
+/** Where a question shows, in words: "All cards", "Note cards", "Desk assistant". */
 export function scopeName(scope: QuickQuestionScope): string {
-  return scope === 'all' ? 'All cards' : `${findKind(scope)?.name ?? scope} cards`;
+  if (scope === 'all') return 'All cards';
+  if (scope === 'desk') return 'Desk assistant';
+  if (scope === 'home') return 'Home assistant';
+  return `${findKind(scope)?.name ?? scope} cards`;
 }
+
+/** "on all cards", "on Note cards", "in the desk assistant". */
+function where(scope: QuickQuestionScope): string {
+  if (scope === 'desk') return 'in the desk assistant';
+  if (scope === 'home') return "in Home's assistant";
+  return `on ${scope === 'all' ? 'all cards' : scopeName(scope)}`;
+}
+
+/** A kind of card, where a question can show on all cards or only this kind. */
+const isCardKind = (scope: QuickQuestionScope) => scope !== 'all' && !isAssistantScope(scope);
 
 function QuestionForm({ initial, kind, onSave, onCancel }: { initial: QuickQuestion; kind: QuickQuestionScope; onSave: (q: QuickQuestion) => void; onCancel: () => void }) {
   const [label, setLabel] = useState(initial.label);
@@ -80,7 +94,7 @@ function QuestionForm({ initial, kind, onSave, onCancel }: { initial: QuickQuest
         helperText="Leave empty to ask the label itself."
         slotProps={{ htmlInput: { maxLength: QUICK_QUESTION_LIMITS.prompt } }}
       />
-      {kind !== 'all' && (
+      {isCardKind(kind) && (
         <FormControl>
           <FormLabel id={scopeId} sx={{ typography: 'body2' }}>
             Show it on
@@ -104,18 +118,19 @@ function QuestionForm({ initial, kind, onSave, onCancel }: { initial: QuickQuest
 }
 
 /**
- * Edit the quick questions for one kind of card (`kind`), or for all cards ('all'): the person's own
- * questions, and whether the built-in ones show. Changes save straight away.
+ * Edit the quick questions for one kind of card (`kind`), for all cards ('all'), or for an assistant
+ * box ('desk', 'home'): the person's own questions, and whether the built-in ones show (`builtIn`
+ * names them; the cards' own by default). Changes save straight away.
  */
-export function QuickQuestionsEditor({ kind }: { kind: QuickQuestionScope }) {
+export function QuickQuestionsEditor({ kind, builtIn = ITEM_ACTIONS.map((a) => a.label) }: { kind: QuickQuestionScope; builtIn?: readonly string[] }) {
   const { settings, save, error } = useQuickQuestions();
   const [editing, setEditing] = useState<QuickQuestion | null>(null);
   if (!save) return null;
 
-  const own = kind === 'all' ? settings.questions.filter((q) => q.scope === 'all') : customQuestionsFor(settings, kind);
-  const hiddenEverywhere = kind !== 'all' && settings.hideBuiltIn.includes('all');
+  const own = customQuestionsFor(settings, kind);
+  const hiddenEverywhere = isCardKind(kind) && settings.hideBuiltIn.includes('all');
   const full = settings.questions.length >= QUICK_QUESTION_LIMITS.count;
-  const builtInNames = ITEM_ACTIONS.map((a) => a.label).join(', ');
+  const builtInNames = builtIn.join(', ');
 
   return (
     <Stack spacing={2}>
@@ -128,7 +143,7 @@ export function QuickQuestionsEditor({ kind }: { kind: QuickQuestionScope }) {
               onChange={(e) => void save(withBuiltInHidden(settings, kind, !e.target.checked))}
             />
           }
-          label={`Show the built-in questions on ${kind === 'all' ? 'all cards' : scopeName(kind)}`}
+          label={`Show the built-in questions ${where(kind)}`}
         />
         <Typography variant="body2" color="text.secondary" sx={{ ml: 4 }}>
           {hiddenEverywhere ? 'They are hidden on all cards (Settings › Quick questions › All cards).' : `${builtInNames}. Turn this off to use only your own questions.`}
@@ -141,7 +156,7 @@ export function QuickQuestionsEditor({ kind }: { kind: QuickQuestionScope }) {
         </Typography>
         {own.length === 0 && !editing && (
           <Typography variant="body2" color="text.secondary">
-            None yet. Add a question you ask often, like "What would a customer say about this?".
+            None yet. Add a question you ask often, like "{isAssistantScope(kind) ? 'What should I focus on this week?' : 'What would a customer say about this?'}".
           </Typography>
         )}
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1 }}>
@@ -168,7 +183,7 @@ export function QuickQuestionsEditor({ kind }: { kind: QuickQuestionScope }) {
                     </Typography>
                   )}
                 </Box>
-                {kind !== 'all' && <Chip size="small" variant="outlined" label={scopeName(q.scope)} />}
+                {isCardKind(kind) && <Chip size="small" variant="outlined" label={scopeName(q.scope)} />}
                 <Tooltip title="Edit">
                   <IconButton size="small" aria-label={`Edit ${q.label}`} onClick={() => setEditing(q)}>
                     <EditIcon fontSize="small" />

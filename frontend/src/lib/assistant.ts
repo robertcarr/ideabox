@@ -44,6 +44,11 @@ export const QUICK_PROMPTS = [
   'Summarize this idea',
 ] as const;
 
+/** The desk assistant bar's built-in quick requests: the AI model's when signed in, else the rules'. */
+export function deskQuickPrompts(usesAi: boolean): readonly string[] {
+  return usesAi ? AI_QUICK_PROMPTS : QUICK_PROMPTS;
+}
+
 /** Quick requests when the AI model answers (signed in): it reads the desk and can add items as suggestions. */
 export const AI_QUICK_PROMPTS = [
   'What should I do next?',

@@ -1,10 +1,11 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import CloseIcon from '@mui/icons-material/Close';
-import { Alert, Box, Button, Chip, CircularProgress, IconButton, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, IconButton, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState, type FormEvent } from 'react';
 import type { UseAssistant } from '../../hooks/useAssistant';
 import { desk } from '../../theme/tokens';
-import { AI_QUICK_PROMPTS, QUICK_PROMPTS } from '../../lib/assistant';
+import { deskQuickPrompts } from '../../lib/assistant';
+import { AssistantPromptChips } from '../assistant/AssistantPromptChips';
 
 interface Props {
   assistant: UseAssistant;
@@ -25,7 +26,6 @@ function describeProposal(p: NonNullable<UseAssistant['proposal']>): string {
 export function AssistantBar({ assistant, onAsk }: Props) {
   const [prompt, setPrompt] = useState('');
   const { busy, error, message, blocks, suggestedCount, usesAi, proposal } = assistant;
-  const quickPrompts = usesAi ? AI_QUICK_PROMPTS : QUICK_PROMPTS;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -124,11 +124,7 @@ export function AssistantBar({ assistant, onAsk }: Props) {
           </Button>
         </Stack>
 
-        <Stack direction="row" spacing={1} useFlexGap aria-label="Suggested requests" sx={{ flexWrap: 'wrap' }}>
-          {quickPrompts.map((p) => (
-            <Chip key={p} label={p} variant="outlined" onClick={() => onAsk(p)} disabled={busy} sx={{ minHeight: 32 }} />
-          ))}
-        </Stack>
+        <AssistantPromptChips scope="desk" builtIn={deskQuickPrompts(usesAi)} label="Suggested requests" disabled={busy} onAsk={onAsk} />
       </Stack>
     </Paper>
   );
