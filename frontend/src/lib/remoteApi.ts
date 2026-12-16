@@ -6,7 +6,7 @@
  * overwriting someone else's change. Edits to one item are sent one at a time, in order,
  * so a fast typist never races their own previous save.
  */
-import type { AiProfile } from './api';
+import type { AiProfile, TourState } from './api';
 import type { QuickQuestionSettings } from './quickQuestions';
 import type { AssistantReply, DataApi, Dashboard, LinkPreview, PlanOverview } from './dataApi';
 import type { ApiClient } from './http';
@@ -95,8 +95,12 @@ export function createRemoteApi(request: ApiClient): DataApi {
       return q.answer;
     },
     getPlan: async () => (await request<{ plan: PlanOverview }>('/me/plan')).plan,
+    startCheckout: async (plan, interval) => (await request<{ url: string }>('/billing/checkout', json('POST', { plan, interval }))).url,
+    openBillingPortal: async () => (await request<{ url: string }>('/billing/portal', json('POST', {}))).url,
     previewLink: async (url) => (await request<{ preview: LinkPreview }>('/links/preview', json('POST', { url }))).preview,
     getAiProfile: async () => (await request<{ aiProfile: AiProfile }>('/me/ai-profile')).aiProfile,
+    getTour: async () => (await request<{ tour: TourState }>('/me/tour')).tour,
+    setTourDone: async (done) => (await request<{ tour: TourState }>('/me/tour', json('PUT', { done }))).tour,
     getQuickQuestions: async () => (await request<{ quickQuestions: QuickQuestionSettings }>('/me/quick-questions')).quickQuestions,
     saveQuickQuestions: async (settings) =>
       (await request<{ quickQuestions: QuickQuestionSettings }>('/me/quick-questions', json('PUT', settings))).quickQuestions,

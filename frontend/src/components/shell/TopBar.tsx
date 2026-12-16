@@ -120,6 +120,7 @@ export function TopBar({ ideas, active, onSelect, onCreate }: Props) {
           variant="scrollable"
           scrollButtons="auto"
           aria-label="Ideas"
+          data-tour="idea-tabs"
           sx={{ flex: 1, minHeight: 44, '& .MuiTabs-indicator': { display: 'none' }, '& .MuiTabs-scrollButtons': { color: 'chrome.text' } }}
         >
           <Tab value={HOME} label="Home" icon={<HomeIcon fontSize="small" />} iconPosition="start" sx={tabSx} />

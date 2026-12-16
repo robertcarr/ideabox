@@ -2,7 +2,7 @@
 
 STAGE_ACCOUNTS: dict[str, str] = {
     "dev": "476474658599",
-    # "prod": not assigned yet (ARCHITECTURE.md)
+    "prod": "895130880733",  # set up 2026-12-16; nothing deployed there yet
 }
 
 

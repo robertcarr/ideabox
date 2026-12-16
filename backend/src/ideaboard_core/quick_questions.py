@@ -1,4 +1,7 @@
-"""A person's own quick questions for the sparkle button on desk items (Settings › Quick questions).
+"""Small per-person preferences: their own quick questions (Settings › Quick questions) and
+whether they have seen the first-visit tour.
+
+Quick questions are for the sparkle button on desk items and the assistant boxes.
 
 Each question has a short button label, an optional longer question (the label is asked when it
 is empty), and a scope: every kind of item ("all") or one kind ("note", "sticky", …). `hideBuiltIn`
@@ -64,3 +67,25 @@ class QuickQuestionStore:
             Item={"PK": f"USER#{user_id}", "SK": "QUICKQ", **out, "updatedAt": datetime.now(UTC).isoformat()}
         )
         return out
+
+
+class TourStore:
+    """Whether the person has finished or skipped the first-visit tour: USER#<id> / TOUR.
+
+    Kept on the server so the tour shows once per person, not once per browser.
+    """
+
+    def __init__(self, table_name: str, resource: Any | None = None):
+        self.table = (resource or boto3.resource("dynamodb")).Table(table_name)
+
+    def get(self, user_id: str) -> dict[str, Any]:
+        item = self.table.get_item(Key={"PK": f"USER#{user_id}", "SK": "TOUR"}).get("Item") or {}
+        return {"done": bool(item.get("doneAt")), "doneAt": item.get("doneAt")}
+
+    def set_done(self, user_id: str, done: bool) -> dict[str, Any]:
+        if done:
+            now = datetime.now(UTC).isoformat(timespec="seconds")
+            self.table.put_item(Item={"PK": f"USER#{user_id}", "SK": "TOUR", "doneAt": now})
+            return {"done": True, "doneAt": now}
+        self.table.delete_item(Key={"PK": f"USER#{user_id}", "SK": "TOUR"})
+        return {"done": False, "doneAt": None}

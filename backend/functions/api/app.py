@@ -20,6 +20,7 @@ from ideaboard_core import __version__
 from ideaboard_core.ai_prompts import MAX_PERSONAL_PROMPT, PromptStore
 from ideaboard_core.assistant_store import MAX_QUESTION, AssistantStore
 from ideaboard_core.auth import principal_from_event
+from ideaboard_core.billing import Billing, BillingError, read_secret
 from ideaboard_core.config import get_settings
 from ideaboard_core.desk_store import MAX_DESCRIPTION, DeskStore, VersionConflict
 from ideaboard_core.feedback_store import MAX_MESSAGE, FeedbackLimitReached, FeedbackStore
@@ -28,7 +29,7 @@ from ideaboard_core.items import ItemError
 from ideaboard_core.onboarding import ensure_onboarded
 from ideaboard_core.plans import PLANS, AiLimitReached, PlanStore
 from ideaboard_core.plugins import default_registry
-from ideaboard_core.quick_questions import QuickQuestions, QuickQuestionStore
+from ideaboard_core.quick_questions import QuickQuestions, QuickQuestionStore, TourStore
 from ideaboard_core.repository import NotFound
 
 logger = Logger(service="api")
@@ -46,6 +47,39 @@ def get_store() -> DeskStore:
 @lru_cache(maxsize=1)
 def get_questions() -> AssistantStore:
     return AssistantStore(get_settings().table_name)
+
+
+_billing: Billing | None = None
+
+
+def get_billing() -> Billing | None:
+    """Payments, once the Stripe secret key is in its secret (docs/DEPLOY.md); None until then.
+
+    Kept once found, but looked for again while missing, so a key put in after the Lambda started
+    is picked up without a redeploy.
+    """
+    global _billing
+    if _billing is None:
+        settings = get_settings()
+        key = read_secret(settings.stripe_secret_key_secret) if settings.stripe_secret_key_secret else ""
+        if key:
+            import stripe
+
+            _billing = Billing(settings.table_name, stripe.StripeClient(key), app_url=settings.app_url)
+    return _billing
+
+
+_webhook_secret = ""
+
+
+def get_webhook_secret() -> str:
+    """The webhook's signing secret; looked for again while missing, like get_billing."""
+    global _webhook_secret
+    if not _webhook_secret:
+        settings = get_settings()
+        if settings.stripe_webhook_secret_secret:
+            _webhook_secret = read_secret(settings.stripe_webhook_secret_secret)
+    return _webhook_secret
 
 
 @lru_cache(maxsize=1)
@@ -323,6 +357,24 @@ def put_quick_questions() -> dict[str, Any]:
     return {"quickQuestions": get_quick_question_store().put(_user(), body)}
 
 
+class TourState(BaseModel):
+    done: bool
+
+
+@app.get("/me/tour")
+@tracer.capture_method
+def get_tour() -> dict[str, Any]:
+    """Whether the person has finished or skipped the first-visit tour."""
+    return {"tour": TourStore(get_settings().table_name).get(_user())}
+
+
+@app.put("/me/tour")
+@tracer.capture_method
+def put_tour() -> dict[str, Any]:
+    body = _body(TourState)
+    return {"tour": TourStore(get_settings().table_name).set_done(_user(), body.done)}
+
+
 # ---- Feedback -------------------------------------------------------------------------------
 
 
@@ -433,11 +485,80 @@ def _limit_message(user: str, err: AiLimitReached) -> str:
     )
 
 
+@app.get("/founding")
+@tracer.capture_method
+def founding_spots() -> dict[str, Any]:
+    """The founding offer for the homepage: spots in all and left. Public: it holds no one's data."""
+    return {"founding": get_plans().founding()}
+
+
 @app.get("/me/plan")
 @tracer.capture_method
 def get_plan() -> dict[str, Any]:
     """The person's plan, trial, AI allowance and use, and the plans on offer."""
-    return {"plan": get_plans().overview(_user(), safety_daily_cap=get_settings().ai_daily_questions)}
+    user = _user()
+    overview = get_plans().overview(user, safety_daily_cap=get_settings().ai_daily_questions)
+    founding = get_plans().founding()
+    billing = get_billing().summary(user) if get_billing() else None
+    return {"plan": {**overview, "billing": billing, "foundingLeft": founding["left"]}}
+
+
+# ---- Payments (Stripe) ------------------------------------------------------------------------
+
+
+class CheckoutRequest(BaseModel):
+    plan: Literal["pro", "founding"]
+    interval: Literal["month", "year"] = "month"
+
+
+def _billing_or_503() -> Billing:
+    billing = get_billing()
+    if not billing:
+        raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "billing_unavailable", "Payments are not set up here yet.")
+    return billing
+
+
+@app.post("/billing/checkout")
+@tracer.capture_method
+def start_checkout() -> dict[str, Any]:
+    """Stripe's checkout page for a plan; the browser goes there, and the webhook applies the result."""
+    body = _body(CheckoutRequest)
+    who = principal_from_event(app.current_event.raw_event)
+    try:
+        url = _billing_or_503().checkout(who.user_id, who.email, body.plan, body.interval)
+    except BillingError as err:
+        raise ApiError(HTTPStatus.CONFLICT, err.code, str(err)) from err
+    return {"url": url}
+
+
+@app.post("/billing/portal")
+@tracer.capture_method
+def open_portal() -> dict[str, Any]:
+    """Stripe's page for changing the card, switching plan or cancelling."""
+    try:
+        return {"url": _billing_or_503().portal(_user())}
+    except BillingError as err:
+        raise ApiError(HTTPStatus.CONFLICT, err.code, str(err)) from err
+
+
+@app.post("/billing/webhook")
+@tracer.capture_method
+def stripe_webhook() -> Response:
+    """Events from Stripe. Public, so every call must carry Stripe's valid signature."""
+    billing = _billing_or_503()
+    secret = get_webhook_secret()
+    if not secret:
+        raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "billing_unavailable", "Payments are not set up here yet.")
+    payload = app.current_event.decoded_body or ""
+    signature = app.current_event.headers.get("stripe-signature")
+    try:
+        event = billing.client.construct_event(payload, signature, secret)
+    except Exception as err:  # a bad signature, or not Stripe's JSON at all
+        logger.warning("Stripe webhook refused", extra={"reason": type(err).__name__})
+        raise ApiError(HTTPStatus.BAD_REQUEST, "invalid_signature", "Not a valid Stripe event.") from err
+    done = billing.handle_event(event)
+    logger.info("Stripe event", extra={"type": event["type"], "id": event["id"], "done": done})
+    return _json(HTTPStatus.OK, {"received": True})
 
 
 @app.get("/assistant/questions/<question_id>")

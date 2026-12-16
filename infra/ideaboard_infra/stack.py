@@ -32,4 +32,6 @@ def build(s: Settings) -> dict[str, pulumi.Input[str]]:
         "aiProvider": s.ai_provider,
         "aiModel": s.models[0],
         "aiApiKeySecret": api.ai_api_key_secret.name,
+        "stripeSecretKeySecret": api.stripe_secret_key.name,
+        "stripeWebhookSecretSecret": api.stripe_webhook_secret.name,
     }

@@ -6,7 +6,7 @@
  */
 import type { ActivityRecord } from './activity';
 import * as local from './api';
-import type { AiProfile, FeedbackInput } from './api';
+import type { AiProfile, FeedbackInput, TourState } from './api';
 import type { QuickQuestionSettings } from './quickQuestions';
 import type { DeskItem, DeskItemPatch, ID, Idea, IdeaPatch, NewDeskItem } from './types';
 
@@ -37,6 +37,10 @@ export interface DataApi {
   askAssistant?: (question: string, about?: { ideaId: string; itemId?: string }) => Promise<AssistantReply>;
   /** The person's plan, trial and AI allowance. Absent without a backend (local use has no plans). */
   getPlan?: () => Promise<PlanOverview>;
+  /** Stripe's checkout page for a plan (the browser goes there). Absent without a backend. */
+  startCheckout?: (plan: 'pro' | 'founding', interval: 'month' | 'year') => Promise<string>;
+  /** Stripe's page for changing the card or cancelling. */
+  openBillingPortal?: () => Promise<string>;
   /** Reads a web page for a link card: title, picture and a short summary. Absent without a backend. */
   previewLink?: (url: string) => Promise<LinkPreview>;
   /** Sends product feedback (the feedback button). */
@@ -47,10 +51,13 @@ export interface DataApi {
   /** The person's own quick questions for items, and where the built-in ones are hidden. */
   getQuickQuestions(): Promise<QuickQuestionSettings>;
   saveQuickQuestions(settings: QuickQuestionSettings): Promise<QuickQuestionSettings>;
+  /** Whether the person has finished or skipped the first-visit tour. */
+  getTour(): Promise<TourState>;
+  setTourDone(done: boolean): Promise<TourState>;
 }
 
 export interface PlanInfo {
-  id: 'free' | 'pro';
+  id: 'free' | 'pro' | 'founding';
   name: string;
   blurb: string;
   /** US dollars; 0 for free. */
@@ -70,6 +77,20 @@ export interface PlanOverview {
   resets: { day: string; month: string };
   /** Every plan on offer, for comparison. */
   plans: PlanInfo[];
+  /** Payment through Stripe; null where payments are not set up. */
+  billing?: BillingSummary | null;
+  /** Founding spots still open (Founding Pro: Pro at half price). */
+  foundingLeft?: number;
+}
+
+export interface BillingSummary {
+  /** Paying now (active, or Stripe is retrying a card). */
+  subscribed: boolean;
+  status: string | null;
+  plan: 'pro' | 'founding' | null;
+  interval: 'month' | 'year' | null;
+  /** Has a Stripe customer, so the billing page can open. */
+  canManage: boolean;
 }
 
 export interface LinkPreview {
@@ -108,4 +129,6 @@ export const localDataApi: DataApi = {
   saveAiProfile: local.saveAiProfile,
   getQuickQuestions: local.getQuickQuestions,
   saveQuickQuestions: local.saveQuickQuestions,
+  getTour: local.getTour,
+  setTourDone: local.setTourDone,
 };

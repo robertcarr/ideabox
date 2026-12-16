@@ -1,10 +1,11 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesomeOutlined';
-import { Alert, Box, Button, Chip, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState, type FormEvent } from 'react';
 import type { DashboardData } from '../../hooks/useDashboard';
 import { useAiAllowance } from '../../hooks/useAiAllowance';
 import { useHomeAssistant } from '../../hooks/useHomeAssistant';
 import { HOME_PROMPTS } from '../../lib/homeAssistant';
+import { AssistantPromptChips } from '../assistant/AssistantPromptChips';
 import type { ID } from '../../lib/types';
 import { AiCoachSettings } from '../shell/AiCoachSettings';
 
@@ -66,20 +67,16 @@ export function HomeAssistant({ data, featuredIdea, onOpenIdea }: Props) {
           </Button>
         </Stack>
 
-        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }} role="group" aria-label="Suggested questions">
-          {quick.map((q) => (
-            <Chip
-              key={q}
-              label={q}
-              variant="outlined"
-              disabled={assistant.busy}
-              onClick={() => {
-                setPrompt(q);
-                void assistant.ask(q);
-              }}
-            />
-          ))}
-        </Stack>
+        <AssistantPromptChips
+          scope="home"
+          builtIn={quick}
+          label="Suggested questions"
+          disabled={assistant.busy}
+          onAsk={(q) => {
+            setPrompt(q);
+            void assistant.ask(q);
+          }}
+        />
 
         <Box aria-live="polite">
           {assistant.busy && (

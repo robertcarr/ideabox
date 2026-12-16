@@ -1,11 +1,12 @@
 import CheckIcon from '@mui/icons-material/Check';
-import { Box, Button, Chip, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, Button, Chip, LinearProgress, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useId, useState } from 'react';
-import { PUBLIC_PLANS, TRIAL_DAYS, type PublicPlan } from '../../config/plans';
+import { FOUNDING_PLAN, FOUNDING_SEATS, PUBLIC_PLANS, TRIAL_DAYS, type PublicPlan } from '../../config/plans';
+import { useFoundingSpots, type FoundingSpots } from '../../hooks/useFoundingOffer';
 
 type Billing = 'month' | 'year';
 
-const FEATURES: Record<PublicPlan['id'], string[]> = {
+const FEATURES: Record<'free' | 'pro', string[]> = {
   free: [
     'Unlimited ideas, each with its own desk',
     'Every widget: notes, to-dos, goals, sketches, sheets, links and more',
@@ -40,12 +41,57 @@ function PriceLine({ plan, billing }: { plan: PublicPlan; billing: Billing }) {
 }
 
 /**
+ * The founding offer: Pro at half price for the first subscribers, for as long as they stay
+ * subscribed. The count of spots left is the server's real one; without it, no count is shown.
+ * Once every spot is taken, the offer is not shown at all.
+ */
+export function FoundingOffer({ spots }: { spots: FoundingSpots | null }) {
+  if (spots && spots.left <= 0) return null;
+  const pro = PUBLIC_PLANS.find((p) => p.id === 'pro')!;
+  return (
+    <Stack
+      component="aside"
+      aria-labelledby="founding-title"
+      spacing={1.5}
+      sx={{ width: '100%', p: { xs: 2.5, md: 3 }, borderRadius: 3, border: 2, borderColor: 'primary.main', borderStyle: 'dashed', bgcolor: 'background.default' }}
+    >
+      <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Chip size="small" color="primary" label="Founding members" />
+        <Typography id="founding-title" variant="h3" component="h3" sx={{ fontSize: '1.25rem' }}>
+          50% off Pro, for life
+        </Typography>
+      </Stack>
+      <Typography>
+        The first {FOUNDING_SEATS} people to subscribe pay <strong>US${FOUNDING_PLAN.priceMonth} a month</strong> or <strong>US${FOUNDING_PLAN.priceYear} a year</strong>{' '}
+        instead of US${pro.priceMonth} or US${pro.priceYear}, for as long as they stay subscribed. Start with the free trial and claim your spot when you
+        subscribe.
+      </Typography>
+      {spots && (
+        <Stack spacing={0.75}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {spots.left} of {spots.seats} founding spots left
+          </Typography>
+          <LinearProgress
+            variant="determinate"
+            value={(spots.taken / spots.seats) * 100}
+            aria-label="Founding spots taken"
+            aria-valuetext={`${spots.taken} of ${spots.seats} taken`}
+            sx={{ height: 8, borderRadius: 4, maxWidth: 420 }}
+          />
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
+/**
  * The plans on the public homepage: Free and Pro side by side, monthly or yearly prices, and a way
  * to start. Pro is offered as the free trial every new account begins with.
  */
 export function Pricing({ local, onStart }: { local: boolean; onStart: () => void }) {
   const [billing, setBilling] = useState<Billing>('month');
   const billingId = useId();
+  const spots = useFoundingSpots();
 
   return (
     <Box
@@ -80,6 +126,8 @@ export function Pricing({ local, onStart }: { local: boolean; onStart: () => voi
             </ToggleButton>
           </ToggleButtonGroup>
         </Stack>
+
+        <FoundingOffer spots={spots} />
 
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, width: '100%', display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, gap: 3 }}>
           {PUBLIC_PLANS.map((plan) => {
@@ -123,7 +171,7 @@ export function Pricing({ local, onStart }: { local: boolean; onStart: () => voi
                       (up to {plan.aiPerDay} a day)
                     </span>
                   </li>
-                  {FEATURES[plan.id].map((f) => (
+                  {FEATURES[plan.id as 'free' | 'pro'].map((f) => (
                     <li key={f}>
                       <CheckIcon fontSize="small" color="primary" aria-hidden="true" sx={{ mt: 0.25 }} />
                       <span>{f}</span>

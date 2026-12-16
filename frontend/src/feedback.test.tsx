@@ -1,6 +1,6 @@
 /** The feedback button: a rating, what it is about, and a note, sent from any page. */
 import { ThemeProvider } from '@mui/material';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from './App';
@@ -33,6 +33,8 @@ describe('feedback', () => {
     expect(saved).toEqual([expect.objectContaining({ rating: 4, kind: 'missing', message: 'A calendar view', view: 'idea' })]);
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
+    // Wait for the thank-you window to finish closing (slow under parallel test load) before opening the form again.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Send feedback' }));
     expect(await screen.findByRole('dialog', { name: 'Send feedback' })).toBeInTheDocument(); // a fresh form
   });

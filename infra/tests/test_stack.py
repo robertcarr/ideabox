@@ -73,7 +73,15 @@ def test_dev_stage_accepts_only_the_dev_account():
 
 def test_stages_without_an_account_are_refused():
     with pytest.raises(WrongAccountError, match="No AWS account is assigned"):
+        assert_account("staging", DEV)
+
+
+def test_prod_and_dev_never_accept_each_others_account():
+    assert_account("prod", "895130880733")
+    with pytest.raises(WrongAccountError):
         assert_account("prod", DEV)
+    with pytest.raises(WrongAccountError):
+        assert_account("dev", "895130880733")
 
 
 def test_dev_stack_config_pins_the_provider_to_the_dev_account():
@@ -139,11 +147,17 @@ def test_platform_admins_group_exists():
 # ---- API ----------------------------------------------------------------------------
 
 
-def test_only_health_is_public_and_every_other_route_needs_a_jwt():
+# Routes anyone may call: they hold no one's data (a health check, and the founding spots left for the homepage).
+# Stripe's webhook is public too: it is checked against Stripe's signature, not a sign-in.
+PUBLIC_ROUTES = {"GET /health", "GET /founding", "POST /billing/webhook"}
+
+
+def test_only_health_and_the_founding_count_are_public_and_every_other_route_needs_a_jwt():
     routes = {r.inputs["routeKey"]: r.inputs for r in of_type(synth(), "aws:apigatewayv2/route:Route")}
-    assert routes["GET /health"]["authorizationType"] == "NONE"
+    for key in PUBLIC_ROUTES:
+        assert routes[key]["authorizationType"] == "NONE", key
     for key, route in routes.items():
-        if key != "GET /health":
+        if key not in PUBLIC_ROUTES:
             assert route["authorizationType"] == "JWT", key
             assert route.get("authorizerId"), key
     assert {"GET /dashboard", "POST /ideas/{ideaId}/items", "PATCH /ideas/{ideaId}/items/{itemId}"} <= set(routes)
@@ -212,10 +226,15 @@ def test_provider_switch_picks_matching_models_and_the_key_secret():
         synth(ai_provider="openai")
 
 
-def test_api_key_secret_is_encrypted_with_our_key_and_starts_empty():
+def test_secrets_are_encrypted_with_our_key_and_start_empty():
     resources = synth()
-    secret = one(resources, "aws:secretsmanager/secret:Secret")
-    assert secret["name"] == "ideaboard-dev/anthropic-api-key" and secret["kmsKeyId"].startswith("arn:")
+    secrets = {r.inputs["name"]: r.inputs for r in of_type(resources, "aws:secretsmanager/secret:Secret")}
+    assert set(secrets) == {
+        "ideaboard-dev/anthropic-api-key",
+        "ideaboard-dev/stripe-secret-key",
+        "ideaboard-dev/stripe-webhook-secret",
+    }
+    assert all(s["kmsKeyId"].startswith("arn:") for s in secrets.values())
     # The value is put in by hand, never through Pulumi.
     assert not of_type(resources, "aws:secretsmanager/secretVersion:SecretVersion")
 
@@ -225,7 +244,12 @@ def test_only_the_assistant_can_call_bedrock_and_only_the_api_can_start_it():
     assistant = [a for st in policy_of(resources, "assistant")["Statement"] for a in st["Action"]]
     api = [a for st in policy_of(resources, "api")["Statement"] for a in st["Action"]]
     assert "bedrock-mantle:CreateInference" in assistant and "lambda:InvokeFunction" not in assistant
-    assert "lambda:InvokeFunction" in api and not any(a.startswith(("bedrock", "secretsmanager")) for a in api)
+    assert "lambda:InvokeFunction" in api and not any(a.startswith("bedrock") for a in api)
+    # The API reads only Stripe's secrets (payments), never the AI provider's key.
+    api_secrets = [
+        st for st in policy_of(resources, "api")["Statement"] if "secretsmanager:GetSecretValue" in st["Action"]
+    ]
+    assert len(api_secrets) == 1 and len(api_secrets[0]["Resource"]) == 2
     assert "secretsmanager:GetSecretValue" in assistant
     bedrock = next(
         st for st in policy_of(resources, "assistant")["Statement"] if "bedrock-mantle:CreateInference" in st["Action"]
