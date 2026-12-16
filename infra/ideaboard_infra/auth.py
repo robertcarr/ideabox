@@ -132,6 +132,71 @@ def create_auth(s: Settings, app_urls: list[pulumi.Input[str]]) -> Auth:
         # A client has one style: replace it by deleting the old one first.
         opts=pulumi.ResourceOptions(delete_before_replace=True),
     )
-    hosted = pulumi.Output.concat(domain.domain, ".auth.", s.region, ".amazoncognito.com")
+    hosted: pulumi.Input[str] = pulumi.Output.concat(domain.domain, ".auth.", s.region, ".amazoncognito.com")
+    if s.domain:
+        hosted = _custom_sign_in_domain(s, pool)
     issuer = pulumi.Output.concat("https://cognito-idp.", s.region, ".amazonaws.com/", pool.id)
     return Auth(pool=pool, client=client, domain=hosted, issuer=issuer)
+
+
+def _custom_sign_in_domain(s: Settings, pool: aws.cognito.UserPool) -> str:
+    """Sign-in at auth.<domain> (e.g. auth.floatyard.net) instead of an amazoncognito.com address.
+
+    Cognito serves custom domains through CloudFront, so the certificate must be in us-east-1. It is
+    validated through the domain's Route 53 zone (in this account), and an alias record points the
+    name at Cognito. The amazoncognito.com address keeps working alongside it. Google's redirect URI
+    is then https://auth.<domain>/oauth2/idpresponse.
+    """
+    host = f"auth.{s.domain}"
+    zone = aws.route53.get_zone_output(name=s.domain)
+    us_east_1 = aws.Provider(
+        f"{s.prefix}-us-east-1",
+        region="us-east-1",
+        allowed_account_ids=[s.account_id],
+        default_tags=aws.ProviderDefaultTagsArgs(
+            tags={"Project": "ideaboard", "Stage": s.stage, "ManagedBy": "pulumi"}
+        ),
+    )
+    cert = aws.acm.Certificate(
+        f"{s.prefix}-auth-cert",
+        domain_name=host,
+        validation_method="DNS",
+        opts=pulumi.ResourceOptions(provider=us_east_1),
+    )
+    check = cert.domain_validation_options[0]
+    proof = aws.route53.Record(
+        f"{s.prefix}-auth-cert-validation",
+        zone_id=zone.zone_id,
+        name=check.resource_record_name,
+        type=check.resource_record_type,
+        records=[check.resource_record_value],
+        ttl=300,
+        allow_overwrite=True,
+    )
+    valid = aws.acm.CertificateValidation(
+        f"{s.prefix}-auth-cert-valid",
+        certificate_arn=cert.arn,
+        validation_record_fqdns=[proof.fqdn],
+        opts=pulumi.ResourceOptions(provider=us_east_1),
+    )
+    custom = aws.cognito.UserPoolDomain(
+        f"{s.prefix}-auth-custom-domain",
+        domain=host,
+        certificate_arn=valid.certificate_arn,
+        user_pool_id=pool.id,
+        managed_login_version=2,
+    )
+    aws.route53.Record(
+        f"{s.prefix}-auth-alias",
+        zone_id=zone.zone_id,
+        name=host,
+        type="A",
+        aliases=[
+            aws.route53.RecordAliasArgs(
+                name=custom.cloudfront_distribution,
+                zone_id=custom.cloudfront_distribution_zone_id,
+                evaluate_target_health=False,
+            )
+        ],
+    )
+    return host
