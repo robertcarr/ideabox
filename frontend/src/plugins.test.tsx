@@ -58,6 +58,7 @@ describe('plugin registry', () => {
       'note',
       'sticky',
       'todos',
+      'plan',
       'goal',
       'proscons',
       'reminder',

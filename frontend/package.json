@@ -21,6 +21,7 @@
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
     "@mui/x-tree-view": "^9.19.0",
+    "@svar-ui/react-gantt": "^2.8.5",
     "@tiptap/pm": "^3.35.2",
     "@tiptap/react": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
