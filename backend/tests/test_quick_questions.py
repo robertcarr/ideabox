@@ -36,3 +36,13 @@ def test_quick_questions_are_checked(api):
     assert put({"questions": [{"id": f"q{n}", "label": "Hi"} for n in range(41)]}) == 400
     assert put({"questions": [], "hideBuiltIn": ["<script>", "all"]}) == 200  # an odd scope is dropped
     assert req(api, "GET", "/me/quick-questions")[1]["quickQuestions"]["hideBuiltIn"] == ["all"]
+
+
+def test_the_tour_is_remembered_per_person(api):
+    assert req(api, "GET", "/me/tour")[1] == {"tour": {"done": False, "doneAt": None}}
+    status, body = req(api, "PUT", "/me/tour", {"done": True})
+    assert status == 200 and body["tour"]["done"] is True and body["tour"]["doneAt"]
+    assert req(api, "GET", "/me/tour")[1]["tour"]["done"] is True
+    assert req(api, "GET", "/me/tour", who=SAM)[1]["tour"]["done"] is False
+    assert req(api, "PUT", "/me/tour", {"done": False})[1]["tour"] == {"done": False, "doneAt": None}
+    assert req(api, "PUT", "/me/tour", {"done": "maybe"})[0] == 400

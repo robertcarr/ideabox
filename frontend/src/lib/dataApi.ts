@@ -6,7 +6,7 @@
  */
 import type { ActivityRecord } from './activity';
 import * as local from './api';
-import type { AiProfile, FeedbackInput } from './api';
+import type { AiProfile, FeedbackInput, TourState } from './api';
 import type { QuickQuestionSettings } from './quickQuestions';
 import type { DeskItem, DeskItemPatch, ID, Idea, IdeaPatch, NewDeskItem } from './types';
 
@@ -47,6 +47,9 @@ export interface DataApi {
   /** The person's own quick questions for items, and where the built-in ones are hidden. */
   getQuickQuestions(): Promise<QuickQuestionSettings>;
   saveQuickQuestions(settings: QuickQuestionSettings): Promise<QuickQuestionSettings>;
+  /** Whether the person has finished or skipped the first-visit tour. */
+  getTour(): Promise<TourState>;
+  setTourDone(done: boolean): Promise<TourState>;
 }
 
 export interface PlanInfo {
@@ -108,4 +111,6 @@ export const localDataApi: DataApi = {
   saveAiProfile: local.saveAiProfile,
   getQuickQuestions: local.getQuickQuestions,
   saveQuickQuestions: local.saveQuickQuestions,
+  getTour: local.getTour,
+  setTourDone: local.setTourDone,
 };

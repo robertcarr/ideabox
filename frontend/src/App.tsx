@@ -6,7 +6,9 @@ import { IdeaView } from './components/IdeaView';
 import { FeedbackButton } from './components/shell/FeedbackButton';
 import { HOME, TopBar } from './components/shell/TopBar';
 import { ErrorState, LoadingState } from './components/StateViews';
+import { TourProvider } from './hooks/tour';
 import { useIdeas } from './hooks/useIdeas';
+import { FirstRunTour } from './components/tour/FirstRunTour';
 import type { ID } from './lib/types';
 import { theme } from './theme/theme';
 import { brand } from './config/brand';
@@ -33,6 +35,8 @@ function Workspace() {
   const idea = ideas.find((i) => i.id === active);
 
   return (
+    // "Take the tour" from Home opens the first idea's desk, where the tour points.
+    <TourProvider onStart={() => !idea && ideas[0] && setSelected(ideas[0].id)}>
     <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
         <TopBar
           ideas={ideas}
@@ -70,6 +74,8 @@ function Workspace() {
             <HomeView onOpenIdea={setSelected} />
           ))}
         <FeedbackButton view={idea ? 'idea' : 'home'} />
+        <FirstRunTour />
     </Box>
+    </TourProvider>
   );
 }

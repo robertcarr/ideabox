@@ -345,6 +345,7 @@ export function DeskItemFrame({
 
       <Stack
         direction="row"
+        data-tour="card-header"
         sx={{
           alignItems: 'center',
           px: 0.5,

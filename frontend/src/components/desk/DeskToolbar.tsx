@@ -18,6 +18,7 @@ export function DeskToolbar({ onAdd, onImageFile, snap, onSnapChange }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   return (
     <Paper
+      data-tour="desk-toolbar"
       role="toolbar"
       aria-label="Add to desk"
       aria-orientation="vertical"

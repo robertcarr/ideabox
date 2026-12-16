@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Snackbar, Typography } from '@mui/material';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTour } from '../../hooks/tour';
 import { GridSnapContext, useGridSnapSetting } from '../../hooks/deskGrid';
 import { useAssistant } from '../../hooks/useAssistant';
 import { CollectionHoverContext, DeskPlacementContext, FolderHoverContext } from '../../hooks/deskDrop';
@@ -34,6 +35,13 @@ function focusItem(item: DeskItem | null) {
 }
 
 export function DeskView({ idea, desk, onAddTags }: Props) {
+  // The first time someone sees a desk with cards on it, the tour starts (once per person).
+  const { autoStart } = useTour();
+  const deskReady = desk.status === 'ready' && desk.items.length > 0;
+  useEffect(() => {
+    if (deskReady) autoStart();
+  }, [deskReady, autoStart]);
+
   const scroller = useRef<HTMLDivElement>(null);
   const [snap, setSnap] = useGridSnapSetting();
   const [dropHover, setDropHover] = useState<DeskDropTarget | null>(null);

@@ -1,6 +1,7 @@
 import { Avatar, Divider, IconButton, ListItemText, Menu, MenuItem, Tooltip } from '@mui/material';
 import { useState } from 'react';
 import { useDataApi } from '../../hooks/dataApi';
+import { useTour } from '../../hooks/tour';
 import { useAuth } from '../../hooks/useAuth';
 import { SettingsDialog } from '../settings/SettingsDialog';
 import { PlanDialog } from './PlanDialog';
@@ -12,6 +13,7 @@ export function AccountMenu() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const hasPlans = Boolean(useDataApi().getPlan);
+  const tour = useTour();
   if (status !== 'signedIn' || !user) return null;
 
   const open = (show: (v: boolean) => void) => () => {
@@ -34,6 +36,14 @@ export function AccountMenu() {
         </MenuItem>
         <Divider />
         <MenuItem onClick={open(setSettingsOpen)}>Settings</MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            tour.start();
+          }}
+        >
+          Take the tour
+        </MenuItem>
         {hasPlans && <MenuItem onClick={open(setPlanOpen)}>Plan & usage</MenuItem>}
         <MenuItem
           onClick={() => {

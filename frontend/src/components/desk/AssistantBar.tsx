@@ -37,6 +37,7 @@ export function AssistantBar({ assistant, onAsk }: Props) {
   return (
     <Paper
       variant="outlined"
+      data-tour="assistant-bar"
       sx={{
         position: 'absolute',
         left: '50%',

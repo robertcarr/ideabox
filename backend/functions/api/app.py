@@ -28,7 +28,7 @@ from ideaboard_core.items import ItemError
 from ideaboard_core.onboarding import ensure_onboarded
 from ideaboard_core.plans import PLANS, AiLimitReached, PlanStore
 from ideaboard_core.plugins import default_registry
-from ideaboard_core.quick_questions import QuickQuestions, QuickQuestionStore
+from ideaboard_core.quick_questions import QuickQuestions, QuickQuestionStore, TourStore
 from ideaboard_core.repository import NotFound
 
 logger = Logger(service="api")
@@ -321,6 +321,24 @@ def get_quick_questions() -> dict[str, Any]:
 def put_quick_questions() -> dict[str, Any]:
     body = _body(QuickQuestions)
     return {"quickQuestions": get_quick_question_store().put(_user(), body)}
+
+
+class TourState(BaseModel):
+    done: bool
+
+
+@app.get("/me/tour")
+@tracer.capture_method
+def get_tour() -> dict[str, Any]:
+    """Whether the person has finished or skipped the first-visit tour."""
+    return {"tour": TourStore(get_settings().table_name).get(_user())}
+
+
+@app.put("/me/tour")
+@tracer.capture_method
+def put_tour() -> dict[str, Any]:
+    body = _body(TourState)
+    return {"tour": TourStore(get_settings().table_name).set_done(_user(), body.done)}
 
 
 # ---- Feedback -------------------------------------------------------------------------------

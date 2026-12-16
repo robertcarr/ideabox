@@ -20,7 +20,11 @@ const KEYS = {
   feedback: `${PREFIX}feedback`,
   aiProfile: `${PREFIX}aiProfile`,
   quickQuestions: `${PREFIX}quickQuestions`,
+  tour: `${PREFIX}tour`,
 };
+
+/** The first-visit tour's storage key in this browser (tests mark it done; see test/setup.ts). */
+export const TOUR_KEY = KEYS.tour;
 
 export class StorageFullError extends Error {
   constructor() {
@@ -281,6 +285,22 @@ export async function saveQuickQuestions(settings: QuickQuestionSettings): Promi
   await simulateNetwork();
   write(KEYS.quickQuestions, settings);
   return settings;
+}
+
+/** Whether the first-visit tour was finished or skipped (in this browser when there is no server). */
+export async function getTour(): Promise<TourState> {
+  await simulateNetwork();
+  return read<TourState>(KEYS.tour, { done: false });
+}
+
+export async function setTourDone(done: boolean): Promise<TourState> {
+  await simulateNetwork();
+  write(KEYS.tour, { done });
+  return { done };
+}
+
+export interface TourState {
+  done: boolean;
 }
 
 export interface AiProfile {
