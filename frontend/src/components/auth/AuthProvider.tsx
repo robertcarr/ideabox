@@ -8,6 +8,7 @@ import { createApiClient } from '../../lib/http';
 import { localDataApi } from '../../lib/dataApi';
 import { createRemoteApi } from '../../lib/remoteApi';
 import { DataApiContext } from '../../hooks/dataApi';
+import { QuickQuestionsProvider } from '../../hooks/quickQuestions';
 import { LandingPage } from '../landing/LandingPage';
 import { ErrorState } from '../StateViews';
 import { brand } from '../../config/brand';
@@ -96,7 +97,9 @@ export function AuthProvider({ children, config: configProp, manager: managerPro
   const value: AuthState = { status, user, error, googleEnabled: config?.googleEnabled ?? false, api, signIn, signOut };
   return (
     <AuthContext.Provider value={value}>
-      <DataApiContext.Provider value={data}>{children}</DataApiContext.Provider>
+      <DataApiContext.Provider value={data}>
+        <QuickQuestionsProvider>{children}</QuickQuestionsProvider>
+      </DataApiContext.Provider>
     </AuthContext.Provider>
   );
 }

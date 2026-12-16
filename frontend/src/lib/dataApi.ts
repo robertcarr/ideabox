@@ -7,6 +7,7 @@
 import type { ActivityRecord } from './activity';
 import * as local from './api';
 import type { AiProfile, FeedbackInput } from './api';
+import type { QuickQuestionSettings } from './quickQuestions';
 import type { DeskItem, DeskItemPatch, ID, Idea, IdeaPatch, NewDeskItem } from './types';
 
 export interface Dashboard {
@@ -36,11 +37,16 @@ export interface DataApi {
   askAssistant?: (question: string, about?: { ideaId: string; itemId?: string }) => Promise<AssistantReply>;
   /** The person's plan, trial and AI allowance. Absent without a backend (local use has no plans). */
   getPlan?: () => Promise<PlanOverview>;
+  /** Reads a web page for a link card: title, picture and a short summary. Absent without a backend. */
+  previewLink?: (url: string) => Promise<LinkPreview>;
   /** Sends product feedback (the feedback button). */
   sendFeedback(input: FeedbackInput): Promise<void>;
   /** The person's own prompt for the AI coach: who they are, how they work, what they want. */
   getAiProfile(): Promise<AiProfile>;
   saveAiProfile(prompt: string): Promise<AiProfile>;
+  /** The person's own quick questions for items, and where the built-in ones are hidden. */
+  getQuickQuestions(): Promise<QuickQuestionSettings>;
+  saveQuickQuestions(settings: QuickQuestionSettings): Promise<QuickQuestionSettings>;
 }
 
 export interface PlanInfo {
@@ -64,6 +70,14 @@ export interface PlanOverview {
   resets: { day: string; month: string };
   /** Every plan on offer, for comparison. */
   plans: PlanInfo[];
+}
+
+export interface LinkPreview {
+  title: string;
+  summary: string;
+  summaryBy: '' | 'ai' | 'page';
+  image: string;
+  siteName: string;
 }
 
 export interface AssistantReply {
@@ -92,4 +106,6 @@ export const localDataApi: DataApi = {
   sendFeedback: local.sendFeedback,
   getAiProfile: local.getAiProfile,
   saveAiProfile: local.saveAiProfile,
+  getQuickQuestions: local.getQuickQuestions,
+  saveQuickQuestions: local.saveQuickQuestions,
 };

@@ -30,6 +30,8 @@ export interface AnalysisRequest {
   action?: ItemAction;
   /** Free-form instructions from the person, e.g. "is the price realistic?". */
   prompt?: string;
+  /** The button label of the person's own quick question, used as the answer's heading. */
+  label?: string;
 }
 
 export interface ItemAnalysis {
@@ -260,7 +262,7 @@ export async function analyzeItem(ctx: AssistantContext, item: DeskItem, request
     // The real assistant can read it once Ideaboard is connected to the Google Sheets API.
     return {
       action,
-      heading: `${HEADINGS[action]} ${itemLabel(item)}`,
+      heading: request.label ? `${request.label}: ${itemLabel(item)}` : `${HEADINGS[action]} ${itemLabel(item)}`,
       points: ['The assistant cannot read embedded Google Sheets yet. Copy the cells you care about and paste them on the desk as a spreadsheet to get feedback on the numbers.'],
       todos: [],
       prompt,
@@ -288,7 +290,7 @@ export async function analyzeItem(ctx: AssistantContext, item: DeskItem, request
 
   return {
     action,
-    heading: `${HEADINGS[action]} ${itemLabel(item)}`,
+    heading: request.label ? `${request.label}: ${itemLabel(item)}` : `${HEADINGS[action]} ${itemLabel(item)}`,
     points: Array.from(new Set(points)).slice(0, MAX_POINTS + (prompt && !inferred ? 1 : 0)),
     todos,
     prompt,
@@ -318,7 +320,7 @@ export function analysisFromAnswer(item: DeskItem, request: AnalysisRequest, ans
   const points = (bullets.length ? bullets : lines).filter(Boolean);
   return {
     action,
-    heading: `${HEADINGS[action]} ${itemLabel(item)}`,
+    heading: request.label ? `${request.label}: ${itemLabel(item)}` : `${HEADINGS[action]} ${itemLabel(item)}`,
     points: points.length ? points : ['The assistant had nothing to add. Try asking in a different way.'],
     todos: action === 'todos' ? points.slice(0, MAX_POINTS) : [],
     prompt,

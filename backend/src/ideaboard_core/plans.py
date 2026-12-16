@@ -66,6 +66,10 @@ class AiLimitReached(Exception):
         self.limit = limit
 
 
+# Link previews (page read plus a short AI summary) a person may ask for in a day.
+LINK_PREVIEWS_PER_DAY = 100
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -131,6 +135,21 @@ class PlanStore:
             ExpressionAttributeNames={"#c": "count", "#t": "ttl"},
             ExpressionAttributeValues={":one": 1, ":limit": limit, ":ttl": int(time.time()) + keep_days * 86400},
         )
+
+    def take_link_preview(self, user_id: str, now: datetime | None = None) -> bool:
+        """Counts one link preview for today; False once the day's LINK_PREVIEWS_PER_DAY are used.
+
+        Separate from AI questions: a short summary per link costs a tiny fraction of a question,
+        and people should not lose questions by pasting links. The cap only stops runaway use.
+        """
+        now = now or _now()
+        try:
+            self._take(user_id, f"LINKDAY#{now.date().isoformat()}", LINK_PREVIEWS_PER_DAY, 3)
+        except ClientError as err:
+            if err.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
 
     def take_ai_slot(self, user_id: str, *, safety_daily_cap: int, now: datetime | None = None) -> dict[str, Any]:
         """Counts one AI question against the person's plan; raises AiLimitReached when the month or the

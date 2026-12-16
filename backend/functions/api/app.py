@@ -28,6 +28,7 @@ from ideaboard_core.items import ItemError
 from ideaboard_core.onboarding import ensure_onboarded
 from ideaboard_core.plans import PLANS, AiLimitReached, PlanStore
 from ideaboard_core.plugins import default_registry
+from ideaboard_core.quick_questions import QuickQuestions, QuickQuestionStore
 from ideaboard_core.repository import NotFound
 
 logger = Logger(service="api")
@@ -45,6 +46,11 @@ def get_store() -> DeskStore:
 @lru_cache(maxsize=1)
 def get_questions() -> AssistantStore:
     return AssistantStore(get_settings().table_name)
+
+
+@lru_cache(maxsize=1)
+def get_quick_question_store() -> QuickQuestionStore:
+    return QuickQuestionStore(get_settings().table_name)
 
 
 @lru_cache(maxsize=1)
@@ -152,6 +158,10 @@ class QuestionAbout(BaseModel):
 class NewQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=MAX_QUESTION)
     about: QuestionAbout | None = None
+
+
+class LinkPreviewRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2_000)
 
 
 class ItemPatch(BaseModel):
@@ -299,6 +309,20 @@ def put_ai_profile() -> dict[str, Any]:
     return {"aiProfile": {"prompt": get_prompts().set_personal(_user(), body.prompt)}}
 
 
+@app.get("/me/quick-questions")
+@tracer.capture_method
+def get_quick_questions() -> dict[str, Any]:
+    """The person's own quick questions for items, and where the built-in ones are hidden."""
+    return {"quickQuestions": get_quick_question_store().get(_user())}
+
+
+@app.put("/me/quick-questions")
+@tracer.capture_method
+def put_quick_questions() -> dict[str, Any]:
+    body = _body(QuickQuestions)
+    return {"quickQuestions": get_quick_question_store().put(_user(), body)}
+
+
 # ---- Feedback -------------------------------------------------------------------------------
 
 
@@ -357,6 +381,41 @@ def ask_question() -> Response:
         Payload=json.dumps({"userId": user, "questionId": question["id"]}).encode(),
     )
     return _json(HTTPStatus.ACCEPTED, {"question": question})
+
+
+# ---- Link previews ---------------------------------------------------------------------------
+
+
+@app.post("/links/preview")
+@tracer.capture_method
+def preview_link() -> Response:
+    """A link card's preview: the page's title, picture and a short summary.
+
+    The assistant Lambda reads the page (public addresses only) and writes the summary; this waits
+    for it. A page that cannot be read is a 422 with a message for the person.
+    """
+    body = _body(LinkPreviewRequest)
+    settings = get_settings()
+    if not settings.assistant_function:
+        raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "previews_unavailable", "Link previews are not set up here.")
+    if not body.url.startswith(("http://", "https://")):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "invalid_request", "Only http and https addresses can be previewed.")
+    if not get_plans().take_link_preview(_user()):
+        raise ApiError(
+            HTTPStatus.TOO_MANY_REQUESTS, "preview_limit", "That's enough link previews for today. Try again tomorrow."
+        )
+    out = get_lambda().invoke(
+        FunctionName=settings.assistant_function,
+        InvocationType="RequestResponse",
+        Payload=json.dumps({"task": "link_preview", "url": body.url}).encode(),
+    )
+    result = json.loads(out["Payload"].read() or b"{}")
+    if out.get("FunctionError") or not isinstance(result, dict):
+        logger.error("Link preview failed", extra={"error": result})
+        raise ApiError(HTTPStatus.BAD_GATEWAY, "preview_failed", "The preview could not be made just now.")
+    if "error" in result:
+        raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, "page_unreadable", str(result["error"])[:200])
+    return _json(HTTPStatus.OK, {"preview": result["preview"]})
 
 
 def _limit_message(user: str, err: AiLimitReached) -> str:

@@ -2,6 +2,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PublicIcon from '@mui/icons-material/Public';
 import { Box, Button, CircularProgress, Link, Stack, TextField, Typography } from '@mui/material';
 import { useState, type FormEvent } from 'react';
+import { useLinkPreview } from '../../hooks/useLinkPreview';
 import { useLinkSnapshot } from '../../hooks/useLinkSnapshot';
 import { domainOf, normalizeUrl } from '../../lib/links';
 import type { LinkItem } from '../../lib/types';
@@ -90,9 +91,74 @@ function SnapshotLink({ url, label }: { url: string; label: string }) {
   );
 }
 
-/** A website: a small snapshot that opens the page in a new tab. */
+/**
+ * The page's own preview picture as a link to the page; if it will not load, the snapshot instead.
+ * Hovering it (or focusing it) shows the picture larger.
+ */
+function PagePicture({ url, image, label }: { url: string; image?: string; label: string }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (!image || broken === image) return <SnapshotLink url={url} label={label} />;
+  return (
+    <HoverPreview src={image}>
+      <Link href={url} target="_blank" rel="noopener noreferrer" aria-label={label} sx={{ display: 'block', borderRadius: 1, '&:hover img': { filter: 'brightness(0.95)' } }}>
+        <Box sx={{ position: 'relative', width: '100%', aspectRatio: '16 / 10', bgcolor: 'desk.imageTint', borderRadius: 1, overflow: 'hidden' }}>
+          <Box
+            component="img"
+            src={image}
+            alt={`Picture from ${domainOf(url)}`}
+            onError={() => setBroken(image)}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+        </Box>
+      </Link>
+    </HoverPreview>
+  );
+}
+
+/** A short summary of the page under its picture, or why there is none. */
+function Summary({ item, preview }: { item: LinkItem; preview: ReturnType<typeof useLinkPreview> }) {
+  if (preview.loading) {
+    return (
+      <Stack direction="row" spacing={1} role="status" sx={{ alignItems: 'center', color: 'text.secondary' }}>
+        <CircularProgress size={14} aria-hidden="true" />
+        <Typography variant="body2">Reading the page…</Typography>
+      </Stack>
+    );
+  }
+  if (item.previewOf === item.url && item.previewError) {
+    return (
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Typography variant="body2" color="text.secondary">
+          No summary: {item.previewError}
+        </Typography>
+        <Button size="small" color="inherit" onClick={preview.refresh}>
+          Try again
+        </Button>
+      </Stack>
+    );
+  }
+  if (!item.summary || item.previewOf !== item.url) return null;
+  return (
+    <Stack spacing={0.25}>
+      <Typography variant="body2" sx={{ display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        {item.summary}
+      </Typography>
+      {item.summaryBy === 'ai' && (
+        <Typography variant="caption" color="text.secondary">
+          Summary by AI
+        </Typography>
+      )}
+    </Stack>
+  );
+}
+
+/** A website: the page's picture (or a snapshot) that opens it in a new tab, and a short summary. */
 export function LinkBody({ item, onChange }: { item: LinkItem; onChange: OnItemChange }) {
   const [editing, setEditing] = useState(!item.url);
+  const preview = useLinkPreview(item, onChange);
 
   if (editing || !item.url) {
     return (
@@ -110,7 +176,8 @@ export function LinkBody({ item, onChange }: { item: LinkItem; onChange: OnItemC
   const domain = domainOf(item.url);
   return (
     <Stack spacing={1}>
-      <SnapshotLink url={item.url} label={`Open ${item.title || domain} in a new tab`} />
+      <PagePicture url={item.url} image={item.previewOf === item.url ? item.image : undefined} label={`Open ${item.title || domain} in a new tab`} />
+      <Summary item={item} preview={preview} />
       <Typography variant="body2" color="text.secondary" noWrap title={item.url}>
         {item.url.replace(/^https?:\/\//, '')}
       </Typography>

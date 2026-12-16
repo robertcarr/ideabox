@@ -102,6 +102,13 @@ class Link(ItemModel):
     kind: Literal["link"]
     url: str = Field(default="", max_length=2_000)
     title: str = Title
+    # The page's preview (POST /links/preview), for the address in `previewOf`.
+    summary: str = Field(default="", max_length=500)
+    summaryBy: Literal["", "ai", "page"] = ""
+    image: str = Field(default="", max_length=2_000, pattern=r"^(https://\S+)?$")
+    siteName: str = Field(default="", max_length=100)
+    previewOf: str = Field(default="", max_length=2_000)
+    previewError: str = Field(default="", max_length=200)
 
 
 class Collection(ItemModel):
@@ -121,7 +128,7 @@ KIND_TEXT: list[tuple[type[ItemModel], tuple[str, ...]]] = [
     (Sheet, ("title", "cells")),
     (Embed, ("title",)),
     (Folder, ("title", "entries")),
-    (Link, ("title", "url")),
+    (Link, ("title", "summary", "url")),
     (Collection, ("title",)),
 ]
 

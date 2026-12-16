@@ -7,7 +7,8 @@
  * so a fast typist never races their own previous save.
  */
 import type { AiProfile } from './api';
-import type { AssistantReply, DataApi, Dashboard, PlanOverview } from './dataApi';
+import type { QuickQuestionSettings } from './quickQuestions';
+import type { AssistantReply, DataApi, Dashboard, LinkPreview, PlanOverview } from './dataApi';
 import type { ApiClient } from './http';
 import type { DeskItem, ID, Idea } from './types';
 
@@ -94,7 +95,11 @@ export function createRemoteApi(request: ApiClient): DataApi {
       return q.answer;
     },
     getPlan: async () => (await request<{ plan: PlanOverview }>('/me/plan')).plan,
+    previewLink: async (url) => (await request<{ preview: LinkPreview }>('/links/preview', json('POST', { url }))).preview,
     getAiProfile: async () => (await request<{ aiProfile: AiProfile }>('/me/ai-profile')).aiProfile,
+    getQuickQuestions: async () => (await request<{ quickQuestions: QuickQuestionSettings }>('/me/quick-questions')).quickQuestions,
+    saveQuickQuestions: async (settings) =>
+      (await request<{ quickQuestions: QuickQuestionSettings }>('/me/quick-questions', json('PUT', settings))).quickQuestions,
     saveAiProfile: async (prompt) => (await request<{ aiProfile: AiProfile }>('/me/ai-profile', json('PUT', { prompt }))).aiProfile,
     sendFeedback: async (input) => {
       await request('/feedback', json('POST', input));
