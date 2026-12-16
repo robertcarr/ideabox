@@ -1,6 +1,6 @@
 # Status: where things stand and how to pick up
 
-Last updated: **2026-12-10**, at `25f6508` on `main` (pushed to github.com/robertcarr/ideabox; deployed to dev, same code).
+Last updated: **2026-12-16**. Dev runs branch `feature/desk-assistant-llm` (not merged yet): Floatyard name, Claude Haiku 5.5 on Anthropic's API, and the desk assistant bar on the model (desk and item questions checked on dev 2026-12-16). `main` is at `45aafa4`.
 Update this page whenever a milestone moves or something is deployed.
 
 ## In one paragraph
@@ -100,7 +100,7 @@ People send feedback with the round button at the bottom right (rating, topic, n
 Offered and not yet requested: wire the otter logo set (`feature/logos`, in `main`) into the favicon, headers, Cognito and an OG card; Stripe payments (rest of M5); a Home "due soon" list.
 
 1. Finish the M1 and M4 checks above with the user.
-2. M4: let the assistant suggest items (`suggest_item`, pending until kept), then move the desk assistant bar from its rule-based stand-in (`frontend/src/lib/assistant.ts`) to the model. Per-item analysis (the sparkle button) already uses the model when signed in (`about` on `POST /assistant/questions`); signed out it keeps the stand-in (`analyze.ts`).
+2. M4: done on dev: suggestions, the desk assistant bar and item questions all use the model when signed in (signed out, the rule-based stand-ins in `frontend/src/lib/assistant.ts` and `analyze.ts` answer). Per-item analysis (the sparkle button) already uses the model when signed in (`about` on `POST /assistant/questions`); signed out it keeps the stand-in (`analyze.ts`).
 3. M2: files and images in S3 (presigned uploads), our own link snapshots.
 4. M3: sharing, invites, live updates (WebSockets), which also allows streaming AI answers.
 
