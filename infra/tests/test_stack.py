@@ -73,7 +73,15 @@ def test_dev_stage_accepts_only_the_dev_account():
 
 def test_stages_without_an_account_are_refused():
     with pytest.raises(WrongAccountError, match="No AWS account is assigned"):
+        assert_account("staging", DEV)
+
+
+def test_prod_and_dev_never_accept_each_others_account():
+    assert_account("prod", "895130880733")
+    with pytest.raises(WrongAccountError):
         assert_account("prod", DEV)
+    with pytest.raises(WrongAccountError):
+        assert_account("dev", "895130880733")
 
 
 def test_dev_stack_config_pins_the_provider_to_the_dev_account():

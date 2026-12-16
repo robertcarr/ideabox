@@ -5,15 +5,17 @@
 # (see ARCHITECTURE.md). Every script that calls AWS must call require_account first.
 
 IDEABOARD_DEV_ACCOUNT="476474658599"
+IDEABOARD_PROD_ACCOUNT="895130880733"  # profile ideabox-prod; nothing deployed there yet
 IDEABOARD_REGION="${IDEABOARD_REGION:-us-west-2}"
 
 # Usage: require_account <stage>
 # Fails unless the current AWS credentials belong to that stage's account.
 require_account() {
-  local stage="${1:?stage required (dev)}"
+  local stage="${1:?stage required (dev or prod)}"
   local expected
   case "$stage" in
     dev) expected="$IDEABOARD_DEV_ACCOUNT" ;;
+    prod) expected="$IDEABOARD_PROD_ACCOUNT" ;;
     *) echo "error: no AWS account is assigned to stage '$stage' yet" >&2; return 1 ;;
   esac
 
