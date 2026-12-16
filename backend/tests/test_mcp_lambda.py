@@ -35,7 +35,7 @@ def test_parse_errors_and_wrong_method(mcp):
 
 def test_protocol_works_and_data_tools_say_clearly_they_are_not_connected_yet(mcp):
     status, body = post(mcp, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, claims={"sub": "u"})
-    assert status == 200 and body["result"]["serverInfo"]["name"] == "Ideaboard"
+    assert status == 200 and body["result"]["serverInfo"]["name"] == "Floatyard"
     status, body = post(mcp, {"jsonrpc": "2.0", "method": "notifications/initialized"}, claims={"sub": "u"})
     assert status == 202
     status, body = post(

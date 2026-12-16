@@ -226,7 +226,7 @@ def build(name: str) -> dict[str, str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--name", default="Ideaboard", help="the product name (default: Ideaboard)")
+    parser.add_argument("--name", default="Floatyard", help="the product name (default: Floatyard)")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     for file, content in build(args.name).items():

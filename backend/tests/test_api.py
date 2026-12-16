@@ -59,7 +59,7 @@ def call(api, event) -> tuple[int, dict, dict]:
 def test_health_is_public(api):
     status, body, _ = call(api, http_event("/health"))
     assert status == 200
-    assert body == {"status": "ok", "app": "Ideaboard", "stage": "test", "version": "0.1.0"}
+    assert body == {"status": "ok", "app": "Floatyard", "stage": "test", "version": "0.1.0"}
 
 
 def test_me_returns_the_verified_caller(api):

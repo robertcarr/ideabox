@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass
 from functools import lru_cache
 
-DEFAULT_APP_NAME = "Ideaboard"
+DEFAULT_APP_NAME = "Floatyard"
 # The provider and model are settings. For now: Amazon Ergo 1.0 on Bedrock, through the Converse
 # API (its US cross-region inference profile), while Claude on Bedrock waits on AWS's account review.
 # For Claude, a declined question (a safety refusal) is retried once on the fallback model; Converse

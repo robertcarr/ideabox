@@ -49,8 +49,8 @@ Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decis
 | Lambdas | `ideaboard-dev-api`, `ideaboard-dev-assistant` (`mcp` is built, not deployed) |
 | Logs | CloudWatch `/aws/lambda/ideaboard-dev-api`, `/aws/lambda/ideaboard-dev-assistant`, `/aws/apigateway/ideaboard-dev-http` |
 | Pulumi | stack `dev`; state `s3://ideaboard-pulumi-state-476474658599`; secrets `alias/ideaboard-pulumi-secrets`. Scripts set `PULUMI_BACKEND_URL` themselves |
-| AI | Provider `bedrock-converse` with Amazon Ergo 1.0 (`us.amazon.ergo-1.0`) for now; or `bedrock` / `anthropic` for Claude Haiku 5.5 with Sonnet 5.5 as fallback (`ideaboard:aiProvider`); 50 questions per person per day. Anthropic API key secret `ideaboard-dev/anthropic-api-key`. Leader prompt: `scripts/set_leader_prompt.sh` |
-| Product name | `Ideaboard`, a setting everywhere (D6): `VITE_APP_NAME`, `APP_NAME`, `ideaboard:appName` |
+| AI | Provider `anthropic` (set 2026-12-16): Claude Haiku 5.5 on Anthropic's API, Sonnet 5.5 as fallback, key in `ideaboard-dev/anthropic-api-key`. Alternatives: `bedrock-converse` (Amazon Ergo 1.0) or `bedrock` (`ideaboard:aiProvider`); 50 questions per person per day. Anthropic API key secret `ideaboard-dev/anthropic-api-key`. Leader prompt: `scripts/set_leader_prompt.sh` |
+| Product name | **Floatyard** (renamed from Ideaboard on 2026-12-16), a setting everywhere (D6): `VITE_APP_NAME`, `APP_NAME`, `ideaboard:appName`. Internal names (repo, `ideaboard_core`, AWS resources such as `ideaboard-dev`, Pulumi keys `ideaboard:*`, browser storage `ideaboard:v1:*`) stay as they are: renaming them would replace live resources or lose saved data |
 
 ## How to resume
 
