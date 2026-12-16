@@ -5,6 +5,9 @@ Plans:
 - **Pro** (paid): a larger allowance, still capped per month and per day so one account cannot run up
   an unbounded model bill.
 - **Trial**: every new account gets Pro for TRIAL_DAYS from its first sign-in, with no card; then Free.
+- **Founding Pro**: Pro at half price for the first FOUNDING_SEATS subscribers, for as long as they stay
+  subscribed. Spots are counted once and never given back (it is "the first 100"), so a founding
+  member who leaves the plan pays the normal price if they return.
 
 The plan a person is on is stored once it is chosen (by payment, later, or by an admin with
 scripts/set_plan.sh). Without a stored plan, the trial rule decides.
@@ -14,6 +17,7 @@ Records:
   USER#<u> / PROFILE          {onboardedAt}  (written at first sign-in: the trial starts here)
   USER#<u> / AIMONTH#<y-m>    AI questions asked that month (UTC); expires via `ttl`
   USER#<u> / AIDAY#<date>     AI questions asked that day (UTC); expires via `ttl` (shared with assistant_store)
+  CONFIG#plans / FOUNDING     {taken}: founding spots given so far
 """
 
 import time
@@ -24,8 +28,9 @@ from typing import Any, Literal
 import boto3
 from botocore.exceptions import ClientError
 
-PlanId = Literal["free", "pro"]
+PlanId = Literal["free", "pro", "founding"]
 TRIAL_DAYS = 7
+FOUNDING_SEATS = 100
 
 
 @dataclass(frozen=True)
@@ -56,7 +61,20 @@ PLANS: dict[PlanId, Plan] = {
         "free", "Free", "Every desk feature, with a taste of the AI coach.", 0, 0, ai_per_month=30, ai_per_day=5
     ),
     "pro": Plan("pro", "Pro", "Every desk feature, and the AI coach as often as you need it.", 12, 120, 600, 50),
+    "founding": Plan(
+        "founding",
+        "Founding Pro",
+        "Everything in Pro at half price, for as long as you stay subscribed.",
+        6,
+        60,
+        600,
+        50,
+    ),
 }
+
+
+class FoundingFull(Exception):
+    """All founding spots are taken."""
 
 
 class AiLimitReached(Exception):
@@ -112,9 +130,69 @@ class PlanStore:
             return
         if plan not in PLANS:
             raise ValueError(f"Unknown plan {plan!r}; use one of {sorted(PLANS)}.")
+        if plan == "founding":
+            raise ValueError("Founding spots are counted: use claim_founding_seat.")
         self.table.put_item(
             Item={**key, "plan": plan, "source": source, "updatedAt": _iso(_now()), "updatedBy": updated_by}
         )
+
+    # ---- Founding members ---------------------------------------------------------------
+
+    def founding(self) -> dict[str, Any]:
+        """How many founding spots there are and how many are left (shown on the homepage)."""
+        item = self.table.get_item(Key={"PK": "CONFIG#plans", "SK": "FOUNDING"}).get("Item") or {}
+        taken = int(item.get("taken", 0))
+        return {
+            "seats": FOUNDING_SEATS,
+            "taken": taken,
+            "left": max(0, FOUNDING_SEATS - taken),
+            "price": PLANS["founding"].public(),
+        }
+
+    def claim_founding_seat(self, user_id: str, *, source: str, updated_by: str) -> bool:
+        """Puts the person on Founding Pro and counts the spot, together, so the count never passes
+        FOUNDING_SEATS and nobody is counted twice. False if they already have a spot; FoundingFull
+        if none are left."""
+        client = self.table.meta.client
+        name = self.table.name
+        try:
+            client.transact_write_items(
+                TransactItems=[
+                    {
+                        "Update": {
+                            "TableName": name,
+                            "Key": {"PK": "CONFIG#plans", "SK": "FOUNDING"},
+                            "UpdateExpression": "ADD taken :one",
+                            "ConditionExpression": "attribute_not_exists(taken) OR taken < :seats",
+                            "ExpressionAttributeValues": {":one": 1, ":seats": FOUNDING_SEATS},
+                        }
+                    },
+                    {
+                        "Put": {
+                            "TableName": name,
+                            "Item": {
+                                "PK": f"USER#{user_id}",
+                                "SK": "PLAN",
+                                "plan": "founding",
+                                "source": source,
+                                "updatedAt": _iso(_now()),
+                                "updatedBy": updated_by,
+                            },
+                            "ConditionExpression": "attribute_not_exists(PK) OR #p <> :founding",
+                            "ExpressionAttributeNames": {"#p": "plan"},
+                            "ExpressionAttributeValues": {":founding": "founding"},
+                        }
+                    },
+                ]
+            )
+        except ClientError as err:
+            if err.response["Error"]["Code"] != "TransactionCanceledException":
+                raise
+            reasons = [r.get("Code") for r in err.response.get("CancellationReasons", [])]
+            if reasons and reasons[0] == "ConditionalCheckFailed":
+                raise FoundingFull from err
+            return False
+        return True
 
     # ---- AI allowance -------------------------------------------------------------------
 
@@ -194,5 +272,5 @@ class PlanStore:
             "trialEndsAt": sub["trialEndsAt"],
             "usage": {"aiToday": usage["today"], "aiMonth": usage["month"]},
             "resets": {"day": _iso(tomorrow), "month": _iso(month_start)},
-            "plans": [p.public() for p in PLANS.values()],
+            "plans": [PLANS[p].public() for p in ("free", "pro")],  # the regular plans; founding is an offer
         }

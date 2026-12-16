@@ -18,6 +18,7 @@ ASSISTANT_TIMEOUT = 120
 # (route, needs sign-in)
 ROUTES: list[tuple[str, bool]] = [
     ("GET /health", False),
+    ("GET /founding", False),
     ("GET /me", True),
     ("GET /dashboard", True),
     ("GET /ideas", True),

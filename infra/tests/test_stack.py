@@ -139,11 +139,16 @@ def test_platform_admins_group_exists():
 # ---- API ----------------------------------------------------------------------------
 
 
-def test_only_health_is_public_and_every_other_route_needs_a_jwt():
+# Routes anyone may call: they hold no one's data (a health check, and the founding spots left for the homepage).
+PUBLIC_ROUTES = {"GET /health", "GET /founding"}
+
+
+def test_only_health_and_the_founding_count_are_public_and_every_other_route_needs_a_jwt():
     routes = {r.inputs["routeKey"]: r.inputs for r in of_type(synth(), "aws:apigatewayv2/route:Route")}
-    assert routes["GET /health"]["authorizationType"] == "NONE"
+    for key in PUBLIC_ROUTES:
+        assert routes[key]["authorizationType"] == "NONE", key
     for key, route in routes.items():
-        if key != "GET /health":
+        if key not in PUBLIC_ROUTES:
             assert route["authorizationType"] == "JWT", key
             assert route.get("authorizerId"), key
     assert {"GET /dashboard", "POST /ideas/{ideaId}/items", "PATCH /ideas/{ideaId}/items/{itemId}"} <= set(routes)

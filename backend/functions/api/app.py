@@ -451,6 +451,13 @@ def _limit_message(user: str, err: AiLimitReached) -> str:
     )
 
 
+@app.get("/founding")
+@tracer.capture_method
+def founding_spots() -> dict[str, Any]:
+    """The founding offer for the homepage: spots in all and left. Public: it holds no one's data."""
+    return {"founding": get_plans().founding()}
+
+
 @app.get("/me/plan")
 @tracer.capture_method
 def get_plan() -> dict[str, Any]:

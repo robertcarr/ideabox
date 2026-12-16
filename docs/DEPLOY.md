@@ -93,7 +93,11 @@ Plans live in `backend/src/ideaboard_core/plans.py` (`PLANS`, `TRIAL_DAYS`); cha
 ```bash
 AWS_PROFILE=ideabox-dev scripts/set_plan.sh show  person@example.com
 AWS_PROFILE=ideabox-dev scripts/set_plan.sh pro   person@example.com   # or: free, trial (back to the trial rule)
+AWS_PROFILE=ideabox-dev scripts/set_plan.sh founding person@example.com  # a founding spot (counted)
+AWS_PROFILE=ideabox-dev scripts/set_plan.sh founding-count               # spots left
 ```
+
+**Founding members:** the first 100 subscribers (`FOUNDING_SEATS` in `backend/src/ideaboard_core/plans.py`) get *Founding Pro*: Pro's allowances at half price (US$6 a month, US$60 a year) for as long as they stay subscribed. A spot is counted together with the plan change, so the count never passes the limit or counts anyone twice, and it is not given back if they leave. The homepage shows the real number left (public `GET /founding`) and hides the offer once all are taken.
 
 ## Making someone a platform admin
 
