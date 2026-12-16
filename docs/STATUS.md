@@ -1,6 +1,6 @@
 # Status: where things stand and how to pick up
 
-Last updated: **2026-12-16**. `main` at `345a46f` (pushed), deployed to dev, same code: Floatyard name, Claude Haiku 5.5 on Anthropic's API, and the desk assistant bar on the model (desk and item questions checked on dev 2026-12-16).
+Last updated: **2026-12-16**. Dev runs branch `feature/link-previews` (not merged yet; link cards read their page for a picture and an AI summary, checked on dev 2026-12-16). `main` at `345a46f` (pushed) has: Floatyard name, Claude Haiku 5.5 on Anthropic's API, and the desk assistant bar on the model (desk and item questions checked on dev 2026-12-16).
 Update this page whenever a milestone moves or something is deployed.
 
 ## In one paragraph
