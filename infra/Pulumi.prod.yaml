@@ -18,5 +18,6 @@ config:
   ideaboard:googleClientId: 202310758758-fsngfgb3eunusovi9sf71biebt8a7br6.apps.googleusercontent.com
   ideaboard:googleClientSecret:
     secure: v1:oojkOnJMlJNFSBBo:Q9KAMKLQjxgpspmTR/vB2M13xAKLYQcunOvpuBHoVfE/fHBzQ4FcmHYnGA83PWJJ8nWz
+  ideaboard:signupNotifyEmail: info@nullrabbit.com
 secretsprovider: awskms://alias/ideaboard-pulumi-secrets?region=us-west-2
 encryptedkey: AQICAHg+6hIljo6l2y4AnHF6KFCSIYljxiRa6BuIMQw47lLnSwHeo9GXIucT1gvfFFGhhxu3AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMwbKfTTTH2VZ8WG06AgEQgDsxiknYn8I29dWNdKmdEcJOnRifyRgis+/Nz2uPfBa469lIAl/QP9Sl/TAu6WtHsrjLgQ8EkEpeyPdMCw==

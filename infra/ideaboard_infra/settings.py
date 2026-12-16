@@ -36,6 +36,8 @@ class Settings:
     # The site's own domain (e.g. floatyard.net), served by Amplify; its Route 53 zone must be in
     # this account. None: the Amplify address only.
     domain: str | None = None
+    # Who is emailed about every new account (needs a domain to send from); None: no emails.
+    signup_notify_email: str | None = None
 
     @property
     def dev_origins(self) -> list[str]:

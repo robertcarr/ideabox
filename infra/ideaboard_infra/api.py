@@ -7,6 +7,7 @@ import pulumi
 import pulumi_aws as aws
 
 from .auth import Auth
+from .email import Email
 from .settings import BACKEND_BUILD, Settings
 
 RUNTIME = "python3.12"
@@ -79,6 +80,7 @@ def create_api(
     auth: Auth,
     web_url: pulumi.Input[str],
     app_urls: list[pulumi.Input[str]],
+    email: "Email | None" = None,
 ) -> Api:
     layer = aws.lambda_.LayerVersion(
         f"{s.prefix}-core-layer",
@@ -188,6 +190,7 @@ def create_api(
                 "Action": ["secretsmanager:GetSecretValue"],
                 "Resource": [stripe_secret_key.arn, stripe_webhook_secret.arn],
             },
+            *_email_statements(email, auth),
         ],
         env={
             **common_env,
@@ -195,6 +198,11 @@ def create_api(
             "APP_URL": web_url,
             "STRIPE_SECRET_KEY_SECRET": stripe_secret_key.arn,
             "STRIPE_WEBHOOK_SECRET_SECRET": stripe_webhook_secret.arn,
+            **(
+                {"SIGNUP_NOTIFY_TO": email.notify_to, "NOTIFY_FROM": email.sender, "USER_POOL_ID": auth.pool.id}
+                if email
+                else {}
+            ),
             "ASSISTANT_FUNCTION": assistant.name,
             "AI_DAILY_QUESTIONS": str(s.ai_daily_questions),
             "POWERTOOLS_SERVICE_NAME": "api",
@@ -399,3 +407,13 @@ def _function(
         environment=aws.lambda_.FunctionEnvironmentArgs(variables=env),
         opts=pulumi.ResourceOptions(depends_on=[log_group]),
     )
+
+
+def _email_statements(email: "Email | None", auth: Auth) -> list[dict]:
+    """New-account notes: send from the app's verified identities only, and read people from this pool only."""
+    if not email:
+        return []
+    return [
+        {"Effect": "Allow", "Action": ["ses:SendEmail"], "Resource": email.identity_arns},
+        {"Effect": "Allow", "Action": ["cognito-idp:AdminGetUser"], "Resource": auth.pool.arn},
+    ]

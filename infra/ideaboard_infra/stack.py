@@ -5,6 +5,7 @@ import pulumi
 from .api import create_api
 from .auth import create_auth
 from .data import create_table
+from .email import create_email
 from .hosting import create_app
 from .kms import create_key
 from .settings import Settings
@@ -17,7 +18,7 @@ def build(s: Settings) -> dict[str, pulumi.Input[str]]:
     # Every address the site is served at may sign in and call the API (plus localhost, except in prod).
     app_urls = [*s.dev_origins, *web_urls]
     auth = create_auth(s, app_urls)
-    api = create_api(s, key, table, auth, web_url, app_urls)
+    api = create_api(s, key, table, auth, web_url, app_urls, create_email(s))
     return {
         "appName": s.app_name,
         "stage": s.stage,

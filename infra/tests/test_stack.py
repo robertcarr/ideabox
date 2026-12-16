@@ -42,6 +42,8 @@ class Recorder(pulumi.runtime.Mocks):
                     "resourceRecordValue": "_y.acm.",
                 }
             ]
+        if args.typ == "aws:sesv2/emailIdentity:EmailIdentity":
+            outputs["dkimSigningAttributes"] = {"tokens": ["tok0", "tok1", "tok2"]}
         if args.typ == "aws:cognito/userPoolDomain:UserPoolDomain":
             outputs["cloudfrontDistribution"] = "d111.cloudfront.net"
             outputs["cloudfrontDistributionZoneId"] = "Z2FDTNDATAQYW2"
@@ -196,7 +198,7 @@ def lambdas(resources) -> dict[str, dict]:
 def policy_of(resources, fn: str) -> dict:
     import json
 
-    found = [r for r in of_type(resources, "aws:iam/rolePolicy:RolePolicy") if r.name == f"ideaboard-dev-{fn}-policy"]
+    found = [r for r in of_type(resources, "aws:iam/rolePolicy:RolePolicy") if r.name.endswith(f"-{fn}-policy")]
     assert len(found) == 1
     return json.loads(found[0].inputs["policy"])
 
@@ -396,3 +398,26 @@ def test_sign_in_runs_at_the_sites_own_domain():
     csp = json.loads(one(resources, "aws:amplify/app:App")["customHeaders"])
     assert "https://auth.floatyard.net" in str(csp)
     assert not of_type(synth(), "aws:acm/certificate:Certificate")  # dev: the amazoncognito.com address only
+
+
+def test_new_account_notes_send_from_the_domain_to_one_verified_address():
+    resources = synth(stage="prod", account_id=PROD, domain="floatyard.net", signup_notify_email="info@example.com")
+    identities = sorted(r.inputs["emailIdentity"] for r in of_type(resources, "aws:sesv2/emailIdentity:EmailIdentity"))
+    assert identities == ["floatyard.net", "info@example.com"]
+    records = of_type(resources, "aws:route53/record:Record")
+    dkim = sorted(
+        (r.inputs["name"], r.inputs["records"][0]) for r in records if "_domainkey" in str(r.inputs.get("name"))
+    )
+    assert dkim == [(f"tok{n}._domainkey.floatyard.net", f"tok{n}.dkim.amazonses.com") for n in range(3)]
+    api = next(r.inputs for r in of_type(resources, "aws:lambda/function:Function") if r.name.endswith("-api-fn"))
+    env = api["environment"]["variables"]
+    assert env["SIGNUP_NOTIFY_TO"] == "info@example.com"
+    assert env["NOTIFY_FROM"] == "Floatyard <notifications@floatyard.net>"
+    statements = policy_of(resources, "api")["Statement"]
+    send = next(st for st in statements if st["Action"] == ["ses:SendEmail"])
+    assert len(send["Resource"]) == 2  # only the app's two identities, never "*"
+    assert any(st["Action"] == ["cognito-idp:AdminGetUser"] for st in statements)
+    # Without the setting (as on dev): no SES at all, and the API cannot send email.
+    plain = synth(stage="prod", account_id=PROD, domain="floatyard.net")
+    assert not of_type(plain, "aws:sesv2/emailIdentity:EmailIdentity")
+    assert not any("ses:SendEmail" in st["Action"] for st in policy_of(plain, "api")["Statement"])
