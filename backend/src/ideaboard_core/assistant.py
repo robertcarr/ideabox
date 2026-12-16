@@ -230,6 +230,25 @@ def item_question(repo: Any, registry: Registry, user_id: str, about: dict[str, 
     )
 
 
+IDEA_ANSWER_FORMAT = (
+    "Keep the answer short: a sentence or two, then at most 6 points, each on its own line starting "
+    'with "- ". When they ask for things on the desk (to-dos, notes, a timeline, a goal, tags as a note), '
+    "add them with suggest_item on this idea and say briefly what you added."
+)
+
+
+def idea_question(repo: Any, user_id: str, idea_id: str, request: str) -> str:
+    """The question from an idea's assistant bar: asked while working on that idea's desk, so it is
+    about that idea unless it says otherwise. The desk itself is read with get_idea (a tool), so it
+    is always current."""
+    idea = repo.get_idea(user_id, idea_id)  # NotFound if it was deleted meanwhile
+    return (
+        f'The person is working on the desk of their idea "{idea.title}" (idea id {idea.id}) and asks '
+        "from there, so the question is about this idea unless it says otherwise. Read the desk with "
+        f"get_idea before answering.\n\nWhat they ask: {request.strip()}\n\n{IDEA_ANSWER_FORMAT}"
+    )
+
+
 def make_client(provider: str, *, region: str, fallback_model: str, api_key: str | None = None) -> Any:
     """A client for the configured provider:
     - "bedrock-converse": any Bedrock model (e.g. Amazon Ergo) through the Converse API, signed

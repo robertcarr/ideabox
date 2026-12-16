@@ -13,7 +13,7 @@ from aws_lambda_powertools import Logger
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from ideaboard_core.ai_prompts import PromptStore
-from ideaboard_core.assistant import answer_question, item_question, make_client, read_api_key
+from ideaboard_core.assistant import answer_question, idea_question, item_question, make_client, read_api_key
 from ideaboard_core.assistant_store import AssistantStore
 from ideaboard_core.auth import Principal
 from ideaboard_core.config import get_settings
@@ -63,9 +63,12 @@ def run(event: dict[str, Any], client: Any) -> str:
         question = questions.question_text(user_id, question_id)
         # Questions about one item stay read-only (its panel pins answers itself); others may suggest items.
         access: tuple[str, ...] = ("read", "suggest")
-        if about := questions.about(user_id, question_id):
+        about = questions.about(user_id, question_id)
+        if about and about.get("itemId"):
             question = item_question(desk, registry, user_id, about, question)
             access = ("read",)
+        elif about:
+            question = idea_question(desk, user_id, about["ideaId"], question)
         # One fallback state per conversation: a question that fell back stays on the fallback model.
         with BetaFallbackState():
             answer = answer_question(

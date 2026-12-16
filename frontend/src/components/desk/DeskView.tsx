@@ -123,6 +123,7 @@ export function DeskView({ idea, desk, onAddTags }: Props) {
     addSuggestions: desk.addSuggestions,
     applyMoves: desk.applyMoves,
     addTags: onAddTags,
+    fetchAdded: desk.fetchAdded,
   });
 
   return (

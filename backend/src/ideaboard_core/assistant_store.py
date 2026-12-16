@@ -82,7 +82,7 @@ class AssistantStore:
             "ttl": int(now.timestamp()) + QUESTION_DAYS_KEPT * 86400,
         }
         if about:
-            rec["about"] = {"ideaId": about["ideaId"], "itemId": about["itemId"]}
+            rec["about"] = {k: about[k] for k in ("ideaId", "itemId") if about.get(k)}
         rec["id"] = rec["SK"][4:]
         self.table.put_item(Item=rec)
         return self._out(rec)
@@ -100,9 +100,10 @@ class AssistantStore:
         return str(self._record(user_id, question_id)["question"])
 
     def about(self, user_id: str, question_id: str) -> dict[str, str] | None:
-        """The desk item the question is about, if it is about one."""
+        """What the question is about, if anything: one idea's desk (`ideaId`), or one item on it
+        (`ideaId` and `itemId`)."""
         about = self._record(user_id, question_id).get("about")
-        return {"ideaId": str(about["ideaId"]), "itemId": str(about["itemId"])} if about else None
+        return {k: str(v) for k, v in about.items() if k in ("ideaId", "itemId")} if about else None
 
     def set_status(
         self,
