@@ -13,9 +13,11 @@ from .settings import Settings
 def build(s: Settings) -> dict[str, pulumi.Input[str]]:
     key = create_key(s)
     table = create_table(s, key)
-    web_app, web_branch, web_url = create_app(s)
-    auth = create_auth(s, web_url)
-    api = create_api(s, key, table, auth, web_url)
+    web_app, web_branch, web_url, web_urls = create_app(s)
+    # Every address the site is served at may sign in and call the API (plus localhost, except in prod).
+    app_urls = [*s.dev_origins, *web_urls]
+    auth = create_auth(s, app_urls)
+    api = create_api(s, key, table, auth, web_url, app_urls)
     return {
         "appName": s.app_name,
         "stage": s.stage,

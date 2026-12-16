@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# One-time setup in the dev account: an S3 bucket for Pulumi state and a KMS key for
-# Pulumi secrets. Safe to run again; it only creates what is missing.
+# One-time setup in a stage's account (dev, or prod with IDEABOARD_STAGE=prod): an S3 bucket for
+# Pulumi state and a KMS key for Pulumi secrets. Safe to run again; it only creates what is missing.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$DIR/lib/aws_guard.sh"
 source "$DIR/lib/pulumi_env.sh"
 
-require_account dev
+require_account "$IDEABOARD_STAGE"
 export AWS_REGION="$IDEABOARD_REGION"
 B="$IDEABOARD_STATE_BUCKET"
 

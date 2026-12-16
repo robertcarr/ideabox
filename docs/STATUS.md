@@ -41,7 +41,7 @@ Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decis
 |---|---|
 | AWS account (dev only, D5) | `476474658599`, region `us-west-2`. Every script, the Pulumi program and the provider refuse any other account |
 | AWS profile | `ideabox-dev` (SSO session `ideabox`; run `aws sso login --sso-session ideabox` when expired). Break-glass: `ideabox-dev-via-nradmin` |
-| Prod account | `895130880733` (`ideabox_prod` in the organization), profile `ideabox-prod`, same SSO user and AWSAdministratorAccess as dev (assigned 2026-12-16). Registered in the account guards; **no prod stack yet, nothing deployed** |
+| Prod account | `895130880733` (`ideabox_prod`), profile `ideabox-prod`. **Deployed 2026-12-16** (branch `feature/prod`): https://floatyard.net (www redirects), API `https://co8wiavoi2.execute-api.us-west-2.amazonaws.com`, Amplify app `d22abnhve5gp79`, Cognito `ideaboard-prod-880733.auth.us-west-2.amazoncognito.com`. Claude Haiku 5.5 (same Anthropic key as dev). Payments **live** (restricted key `rk_live_…`; products, prices, webhook and portal made 2026-12-16; key permissions checked, no real payment yet). Deploy with `IDEABOARD_STAGE=prod AWS_PROFILE=ideabox-prod scripts/deploy.sh` (preview first) |
 | Payments | Stripe **test mode** on dev: products, prices (`floatyard_<plan>_<interval>`), webhook and portal made by `scripts/stripe_setup.py`; keys in `ideaboard-dev/stripe-*` secrets. Checked end to end on 2026-12-16 ([DEPLOY.md](DEPLOY.md), *Payments*) |
 | Other AWS profiles on this machine | Belong to other projects. Do not use or probe them |
 | App | https://dev.dfrrn4m9hdfjd.amplifyapp.com (Amplify app `dfrrn4m9hdfjd`, branch `dev`) |

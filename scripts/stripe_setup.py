@@ -14,6 +14,7 @@ It refuses live keys unless --live is given.
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +30,7 @@ from ideaboard_core.plans import PLANS  # noqa: E402
 sys.path.insert(0, str(ROOT / "infra"))
 from ideaboard_infra.guard import STAGE_ACCOUNTS  # noqa: E402
 
-STAGE = "dev"
+STAGE = os.environ.get("IDEABOARD_STAGE", "dev")  # dev, or prod when IDEABOARD_STAGE=prod is set
 EVENTS = [
     "checkout.session.completed",
     "customer.subscription.created",

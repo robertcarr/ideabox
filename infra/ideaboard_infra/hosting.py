@@ -49,13 +49,28 @@ def security_headers(region: str) -> str:
     )
 
 
-def create_app(s: Settings) -> tuple[aws.amplify.App, aws.amplify.Branch, pulumi.Output[str]]:
+def create_app(
+    s: Settings,
+) -> tuple[aws.amplify.App, aws.amplify.Branch, pulumi.Input[str], list[pulumi.Input[str]]]:
+    """The app, its branch, the address people use, and every address it is served at.
+
+    With a domain, the site is served at https://<domain> and https://www.<domain> (www redirects to
+    the bare domain). Amplify makes the certificate and, since the Route 53 zone is in this account,
+    the DNS records. The Amplify address keeps working too.
+    """
+    rules = [aws.amplify.AppCustomRuleArgs(source=SPA_REWRITE, target="/index.html", status="200")]
+    if s.domain:
+        # Checked first: one address for the site, so sign-in and links are always the same.
+        rules.insert(
+            0,
+            aws.amplify.AppCustomRuleArgs(source=f"https://www.{s.domain}", target=f"https://{s.domain}", status="301"),
+        )
     app = aws.amplify.App(
         f"{s.prefix}-web",
         name=f"{s.prefix}-web",
         description=f"{s.app_name} web app ({s.stage})",
         platform="WEB",
-        custom_rules=[aws.amplify.AppCustomRuleArgs(source=SPA_REWRITE, target="/index.html", status="200")],
+        custom_rules=rules,
         custom_headers=security_headers(s.region),
     )
     branch = aws.amplify.Branch(
@@ -65,5 +80,19 @@ def create_app(s: Settings) -> tuple[aws.amplify.App, aws.amplify.Branch, pulumi
         stage="PRODUCTION" if s.is_prod else "DEVELOPMENT",
         enable_auto_build=False,
     )
-    url = pulumi.Output.concat("https://", branch.branch_name, ".", app.default_domain)
-    return app, branch, url
+    amplify_url = pulumi.Output.concat("https://", branch.branch_name, ".", app.default_domain)
+    if not s.domain:
+        return app, branch, amplify_url, [amplify_url]
+    aws.amplify.DomainAssociation(
+        f"{s.prefix}-web-domain",
+        app_id=app.id,
+        domain_name=s.domain,
+        sub_domains=[
+            aws.amplify.DomainAssociationSubDomainArgs(branch_name=branch.branch_name, prefix=""),
+            aws.amplify.DomainAssociationSubDomainArgs(branch_name=branch.branch_name, prefix="www"),
+        ],
+        # The certificate can take a while to issue; the deploy does not wait for it.
+        wait_for_verification=False,
+    )
+    site = f"https://{s.domain}"
+    return app, branch, site, [site, amplify_url]

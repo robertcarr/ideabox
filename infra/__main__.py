@@ -25,6 +25,7 @@ settings = Settings(
     ai_model=config.get("aiModel") or "",
     ai_fallback_model=config.get("aiFallbackModel") or "",
     ai_daily_questions=config.get_int("aiDailyQuestions") or 50,
+    domain=config.get("domain") or None,
 )
 
 for name, value in build(settings).items():

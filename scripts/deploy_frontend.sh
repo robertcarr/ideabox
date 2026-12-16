@@ -6,7 +6,7 @@ ROOT="$(cd "$DIR/.." && pwd)"
 source "$DIR/lib/aws_guard.sh"
 source "$DIR/lib/pulumi_env.sh"
 
-STAGE="dev"
+STAGE="$IDEABOARD_STAGE"  # dev, or prod when IDEABOARD_STAGE=prod is set
 require_account "$STAGE"
 use_ideaboard_pulumi_backend
 export AWS_REGION="$IDEABOARD_REGION"
