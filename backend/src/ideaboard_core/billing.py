@@ -83,7 +83,10 @@ class Billing:
     # ---- Records ------------------------------------------------------------------------
 
     def record(self, user_id: str) -> dict[str, Any]:
-        return self.table.get_item(Key={"PK": f"USER#{user_id}", "SK": "BILLING"}).get("Item") or {}
+        # Strongly consistent: _save reads and writes back, and the webhook may have just written.
+        return (
+            self.table.get_item(Key={"PK": f"USER#{user_id}", "SK": "BILLING"}, ConsistentRead=True).get("Item") or {}
+        )
 
     def _save(self, user_id: str, **fields: Any) -> None:
         current = self.record(user_id)
