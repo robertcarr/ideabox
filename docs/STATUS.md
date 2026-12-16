@@ -1,6 +1,6 @@
 # Status: where things stand and how to pick up
 
-Last updated: **2026-12-16**. `main` (merged 2026-12-16, not yet pushed) is deployed to dev, same code: link cards read their page for a picture and an AI summary; Settings (account menu) with Quick questions and AI coach tabs, and people's own quick questions on cards. Also in `main`: Floatyard name, Claude Haiku 5.5 on Anthropic's API, and the desk assistant bar on the model (desk and item questions checked on dev 2026-12-16).
+Last updated: **2026-12-16**. Dev runs branch `feature/project-plan` (the Project plan card, a Gantt chart with SVAR React Gantt; not merged yet). `main` at `d9d7398` (pushed) has: link cards read their page for a picture and an AI summary; Settings (account menu) with Quick questions and AI coach tabs, and people's own quick questions on cards. Also in `main`: Floatyard name, Claude Haiku 5.5 on Anthropic's API, and the desk assistant bar on the model (desk and item questions checked on dev 2026-12-16).
 Update this page whenever a milestone moves or something is deployed.
 
 ## In one paragraph
