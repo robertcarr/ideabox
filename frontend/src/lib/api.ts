@@ -7,6 +7,7 @@
  */
 import { emptyRecord, recordActivity, type ActivityRecord } from './activity';
 import { seedActivity, seedData } from './seed';
+import type { QuickQuestionSettings } from './quickQuestions';
 import type { DeskItem, DeskItemPatch, ID, Idea, IdeaPatch, NewDeskItem } from './types';
 import { ideaColors, type IdeaColor } from '../theme/tokens';
 
@@ -18,6 +19,7 @@ const KEYS = {
   activity: (ideaId: ID) => `${PREFIX}activity:${ideaId}`,
   feedback: `${PREFIX}feedback`,
   aiProfile: `${PREFIX}aiProfile`,
+  quickQuestions: `${PREFIX}quickQuestions`,
 };
 
 export class StorageFullError extends Error {
@@ -267,6 +269,18 @@ export async function saveAiProfile(prompt: string): Promise<AiProfile> {
   const profile = { prompt: prompt.trim().slice(0, MAX_AI_PROFILE) };
   write(KEYS.aiProfile, profile);
   return profile;
+}
+
+/** The person's own quick questions for items (kept in this browser when there is no server). */
+export async function getQuickQuestions(): Promise<QuickQuestionSettings> {
+  await simulateNetwork();
+  return read<QuickQuestionSettings>(KEYS.quickQuestions, { questions: [], hideBuiltIn: [] });
+}
+
+export async function saveQuickQuestions(settings: QuickQuestionSettings): Promise<QuickQuestionSettings> {
+  await simulateNetwork();
+  write(KEYS.quickQuestions, settings);
+  return settings;
 }
 
 export interface AiProfile {

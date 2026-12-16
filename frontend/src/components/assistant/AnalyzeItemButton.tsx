@@ -1,11 +1,14 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import CloseIcon from '@mui/icons-material/Close';
+import TuneIcon from '@mui/icons-material/Tune';
 import { Alert, Box, Button, IconButton, LinearProgress, Popover, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useDataApi } from '../../hooks/dataApi';
+import { useQuickQuestions } from '../../hooks/quickQuestions';
 import { useItemAnalysis } from '../../hooks/useItemAnalysis';
-import { ITEM_ACTIONS } from '../../lib/analyze';
+import { quickQuestionsFor } from '../../lib/quickQuestions';
 import type { DeskItem } from '../../lib/types';
+import { QuickQuestionsEditor, scopeName } from '../settings/QuickQuestionsEditor';
 
 interface Props {
   item: DeskItem;
@@ -23,6 +26,9 @@ export function AnalyzeItemButton({ item, label }: Props) {
   const [prompt, setPrompt] = useState('');
   const analysis = useItemAnalysis(item);
   const usesAi = Boolean(useDataApi().askAssistant);
+  const quick = useQuickQuestions();
+  const buttons = quickQuestionsFor(quick.settings, item.kind);
+  const [editingQuestions, setEditingQuestions] = useState(false);
   const titleId = useId();
   const busy = analysis.status === 'loading';
 
@@ -59,7 +65,10 @@ export function AnalyzeItemButton({ item, label }: Props) {
       <Popover
         open={Boolean(anchor)}
         anchorEl={anchor}
-        onClose={() => setAnchor(null)}
+        onClose={() => {
+          setAnchor(null);
+          setEditingQuestions(false);
+        }}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{ paper: { role: 'dialog', 'aria-labelledby': titleId, sx: { width: 380, maxWidth: 'calc(100vw - 32px)', p: 2 } } as object }}
@@ -78,22 +87,45 @@ export function AnalyzeItemButton({ item, label }: Props) {
             {label}
           </Typography>
 
-          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }} role="group" aria-label="Quick actions">
-            {ITEM_ACTIONS.map((a, n) => (
-              <Button
-                key={a.action}
-                variant={n === 0 ? 'contained' : 'outlined'}
-                color={n === 0 ? 'primary' : 'inherit'}
-                size="small"
-                autoFocus={n === 0}
-                disabled={busy}
-                onClick={() => void analysis.run({ action: a.action })}
-              >
-                {a.label}
-              </Button>
-            ))}
-          </Stack>
+          {editingQuestions ? (
+            <Stack spacing={1.5} sx={{ borderTop: 1, borderColor: 'divider', pt: 1.5 }}>
+              <Typography variant="h3" component="h3">
+                Quick questions for {scopeName(item.kind)}
+              </Typography>
+              <QuickQuestionsEditor kind={item.kind} />
+              <Box>
+                <Button variant="contained" size="small" onClick={() => setEditingQuestions(false)}>
+                  Done
+                </Button>
+              </Box>
+            </Stack>
+          ) : (
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }} role="group" aria-label="Quick actions">
+                {buttons.map((b, n) => (
+                  <Button
+                    key={b.key}
+                    variant={n === 0 ? 'contained' : 'outlined'}
+                    color={n === 0 ? 'primary' : 'inherit'}
+                    size="small"
+                    autoFocus={n === 0}
+                    disabled={busy}
+                    onClick={() => void analysis.run(b.request)}
+                  >
+                    {b.label}
+                  </Button>
+                ))}
+              </Stack>
+              {quick.save && (
+                <Button size="small" color="inherit" startIcon={<TuneIcon fontSize="small" />} onClick={() => setEditingQuestions(true)} sx={{ color: 'text.secondary' }}>
+                  Edit quick questions
+                </Button>
+              )}
+            </Stack>
+          )}
 
+          {!editingQuestions && (
+            <>
           <Stack component="form" direction="row" spacing={1} onSubmit={submit} sx={{ alignItems: 'flex-start' }}>
             <TextField
               label="Or give specific instructions"
@@ -187,6 +219,8 @@ export function AnalyzeItemButton({ item, label }: Props) {
               </Stack>
             )}
           </Box>
+            </>
+          )}
         </Stack>
       </Popover>
     </>

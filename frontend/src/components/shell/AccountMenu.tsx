@@ -2,14 +2,14 @@ import { Avatar, Divider, IconButton, ListItemText, Menu, MenuItem, Tooltip } fr
 import { useState } from 'react';
 import { useDataApi } from '../../hooks/dataApi';
 import { useAuth } from '../../hooks/useAuth';
-import { AiCoachSettings } from './AiCoachSettings';
+import { SettingsDialog } from '../settings/SettingsDialog';
 import { PlanDialog } from './PlanDialog';
 
 /** The signed-in person's avatar, with their details, settings, plan and Sign out. Hidden when sign-in is not configured. */
 export function AccountMenu() {
   const { status, user, signOut } = useAuth();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [coachOpen, setCoachOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const hasPlans = Boolean(useDataApi().getPlan);
   if (status !== 'signedIn' || !user) return null;
@@ -33,7 +33,7 @@ export function AccountMenu() {
           <ListItemText primary={user.name} secondary={user.email} />
         </MenuItem>
         <Divider />
-        <MenuItem onClick={open(setCoachOpen)}>AI coach settings</MenuItem>
+        <MenuItem onClick={open(setSettingsOpen)}>Settings</MenuItem>
         {hasPlans && <MenuItem onClick={open(setPlanOpen)}>Plan & usage</MenuItem>}
         <MenuItem
           onClick={() => {
@@ -44,7 +44,7 @@ export function AccountMenu() {
           Sign out
         </MenuItem>
       </Menu>
-      <AiCoachSettings open={coachOpen} onClose={() => setCoachOpen(false)} />
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       {hasPlans && <PlanDialog open={planOpen} onClose={() => setPlanOpen(false)} />}
     </>
   );

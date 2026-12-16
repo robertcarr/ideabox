@@ -1,9 +1,10 @@
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, TextField } from '@mui/material';
+import { Alert, Box, Button, DialogActions, DialogContent, DialogContentText, Stack, TextField } from '@mui/material';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { brand } from '../../config/brand';
 import { useDataApi } from '../../hooks/dataApi';
 import { MAX_AI_PROFILE } from '../../lib/api';
 import { LoadingState } from '../StateViews';
+import { SettingsDialog } from '../settings/SettingsDialog';
 
 const PLACEHOLDER = [
   'For example:',
@@ -13,17 +14,21 @@ const PLACEHOLDER = [
   '- I like short, direct answers with one next step.',
 ].join('\n');
 
-/**
- * The person's own prompt for the AI coach. It is added to every AI request after the app's
- * coach prompt (the leader prompt), so the help fits how they work and what they want.
- */
+/** Settings, opened on the AI coach tab (e.g. from Home's "Personalize your coach"). */
 export function AiCoachSettings({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return <SettingsDialog open={open} onClose={onClose} initialTab="coach" />;
+}
+
+/**
+ * The person's own prompt for the AI coach (Settings › AI coach). It is added to every AI request
+ * after the app's coach prompt (the leader prompt), so the help fits how they work and what they want.
+ */
+export function AiCoachPanel({ open, onClose, onBusy }: { open: boolean; onClose: () => void; onBusy?: (busy: boolean) => void }) {
   const api = useDataApi();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const titleId = useId();
   const textId = useId();
 
   useEffect(() => {
@@ -51,6 +56,7 @@ export function AiCoachSettings({ open, onClose }: { open: boolean; onClose: () 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
+    onBusy?.(true);
     setError(null);
     try {
       await api.saveAiProfile(prompt);
@@ -59,13 +65,12 @@ export function AiCoachSettings({ open, onClose }: { open: boolean; onClose: () 
       setError(err instanceof Error ? err.message : 'Your settings could not be saved. Please try again.');
     } finally {
       setBusy(false);
+      onBusy?.(false);
     }
   };
 
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} aria-labelledby={titleId} aria-describedby={textId} fullWidth maxWidth="sm">
-      <DialogTitle id={titleId}>AI coach settings</DialogTitle>
-      <Box component="form" onSubmit={save} noValidate>
+    <Box component="form" onSubmit={save} noValidate aria-describedby={textId}>
         <DialogContent>
           <Stack spacing={2.5}>
             <DialogContentText id={textId}>
@@ -98,7 +103,6 @@ export function AiCoachSettings({ open, onClose }: { open: boolean; onClose: () 
             Save
           </Button>
         </DialogActions>
-      </Box>
-    </Dialog>
+    </Box>
   );
 }

@@ -28,6 +28,7 @@ from ideaboard_core.items import ItemError
 from ideaboard_core.onboarding import ensure_onboarded
 from ideaboard_core.plans import PLANS, AiLimitReached, PlanStore
 from ideaboard_core.plugins import default_registry
+from ideaboard_core.quick_questions import QuickQuestions, QuickQuestionStore
 from ideaboard_core.repository import NotFound
 
 logger = Logger(service="api")
@@ -45,6 +46,11 @@ def get_store() -> DeskStore:
 @lru_cache(maxsize=1)
 def get_questions() -> AssistantStore:
     return AssistantStore(get_settings().table_name)
+
+
+@lru_cache(maxsize=1)
+def get_quick_question_store() -> QuickQuestionStore:
+    return QuickQuestionStore(get_settings().table_name)
 
 
 @lru_cache(maxsize=1)
@@ -301,6 +307,20 @@ def get_ai_profile() -> dict[str, Any]:
 def put_ai_profile() -> dict[str, Any]:
     body = _body(AiProfile)
     return {"aiProfile": {"prompt": get_prompts().set_personal(_user(), body.prompt)}}
+
+
+@app.get("/me/quick-questions")
+@tracer.capture_method
+def get_quick_questions() -> dict[str, Any]:
+    """The person's own quick questions for items, and where the built-in ones are hidden."""
+    return {"quickQuestions": get_quick_question_store().get(_user())}
+
+
+@app.put("/me/quick-questions")
+@tracer.capture_method
+def put_quick_questions() -> dict[str, Any]:
+    body = _body(QuickQuestions)
+    return {"quickQuestions": get_quick_question_store().put(_user(), body)}
 
 
 # ---- Feedback -------------------------------------------------------------------------------

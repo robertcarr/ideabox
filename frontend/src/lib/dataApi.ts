@@ -7,6 +7,7 @@
 import type { ActivityRecord } from './activity';
 import * as local from './api';
 import type { AiProfile, FeedbackInput } from './api';
+import type { QuickQuestionSettings } from './quickQuestions';
 import type { DeskItem, DeskItemPatch, ID, Idea, IdeaPatch, NewDeskItem } from './types';
 
 export interface Dashboard {
@@ -43,6 +44,9 @@ export interface DataApi {
   /** The person's own prompt for the AI coach: who they are, how they work, what they want. */
   getAiProfile(): Promise<AiProfile>;
   saveAiProfile(prompt: string): Promise<AiProfile>;
+  /** The person's own quick questions for items, and where the built-in ones are hidden. */
+  getQuickQuestions(): Promise<QuickQuestionSettings>;
+  saveQuickQuestions(settings: QuickQuestionSettings): Promise<QuickQuestionSettings>;
 }
 
 export interface PlanInfo {
@@ -102,4 +106,6 @@ export const localDataApi: DataApi = {
   sendFeedback: local.sendFeedback,
   getAiProfile: local.getAiProfile,
   saveAiProfile: local.saveAiProfile,
+  getQuickQuestions: local.getQuickQuestions,
+  saveQuickQuestions: local.saveQuickQuestions,
 };

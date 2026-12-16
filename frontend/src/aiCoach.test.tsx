@@ -1,4 +1,4 @@
-/** AI coach settings: the person's own prompt, added to every AI request. */
+/** Settings › AI coach: the person's own prompt, added to every AI request. */
 import { ThemeProvider } from '@mui/material';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,7 +22,7 @@ describe('AI coach settings', () => {
     await localDataApi.saveAiProfile('I work evenings.');
     let open = true;
     const { rerender } = wrap(<AiCoachSettings open={open} onClose={() => (open = false)} />);
-    const dialog = screen.getByRole('dialog', { name: 'AI coach settings' });
+    const dialog = screen.getByRole('dialog', { name: 'Settings' });
     const field = await within(dialog).findByLabelText('About you and your goals');
     expect(field).toHaveValue('I work evenings.');
     await user.type(field, ' My goal is ten customers by summer.');
@@ -53,6 +53,6 @@ describe('AI coach settings', () => {
 
     wrap(<HomeView onOpenIdea={() => {}} />, { ...localDataApi, askAssistant: async () => ({ text: '', ideaIds: [] }) });
     await user.click(await screen.findByRole('button', { name: 'Personalize your coach' }));
-    expect(screen.getByRole('dialog', { name: 'AI coach settings' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
   });
 });
