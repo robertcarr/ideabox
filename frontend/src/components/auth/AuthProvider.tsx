@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { AuthContext, useAuth, type AuthState, type AuthStatus } from '../../hooks/useAuth';
 import { cognitoLogoutUrl, createUserManager, toSignedInUser, type SignedInUser } from '../../lib/auth';
 import { CALLBACK_PATH, readAuthConfig, type AuthConfig } from '../../lib/authConfig';
+import { trackLogin, trackSignInStart } from '../../lib/analytics';
 import { createApiClient } from '../../lib/http';
 import { localDataApi } from '../../lib/dataApi';
 import { createRemoteApi } from '../../lib/remoteApi';
@@ -41,6 +42,7 @@ export function AuthProvider({ children, config: configProp, manager: managerPro
         if (window.location.pathname === CALLBACK_PATH) {
           const u = await manager.signinRedirectCallback();
           window.history.replaceState({}, '', '/');
+          trackLogin();
           finish(u);
         } else {
           const u = await manager.getUser();
@@ -70,6 +72,7 @@ export function AuthProvider({ children, config: configProp, manager: managerPro
 
   const signIn = useCallback(
     (provider?: 'Google') => {
+      trackSignInStart(provider === 'Google' ? 'google' : 'email');
       void manager?.signinRedirect(provider ? { extraQueryParams: { identity_provider: provider } } : undefined);
     },
     [manager],

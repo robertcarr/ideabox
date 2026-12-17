@@ -239,11 +239,14 @@ def me() -> dict[str, Any]:
     }
 
 
-def _onboard(user: str) -> None:
-    """Sets up a new person's account on their first visit (demo idea, trial) and tells the team."""
+def _onboard(user: str) -> bool:
+    """Sets up a new person's account on their first visit (demo idea, trial) and tells the team.
+    True if this request set it up (the site then reports a sign-up to analytics)."""
     settings = get_settings()
-    if ensure_onboarded(get_store(), user, settings.app_name) and settings.signup_notify_to:
+    new = ensure_onboarded(get_store(), user, settings.app_name)
+    if new and settings.signup_notify_to:
         _notify_signup(settings)
+    return new
 
 
 def _notify_signup(settings: Any) -> None:
@@ -264,16 +267,16 @@ def _notify_signup(settings: Any) -> None:
 def dashboard() -> dict[str, Any]:
     """Home in one call. The first call for a new person creates their demo idea."""
     user = _user()
-    _onboard(user)
-    return get_store().dashboard(user)
+    new = _onboard(user)
+    return get_store().dashboard(user) | ({"newAccount": True} if new else {})
 
 
 @app.get("/ideas")
 @tracer.capture_method
 def list_ideas() -> dict[str, Any]:
     user = _user()
-    _onboard(user)
-    return {"ideas": get_store().list_idea_dicts(user)}
+    new = _onboard(user)
+    return {"ideas": get_store().list_idea_dicts(user)} | ({"newAccount": True} if new else {})
 
 
 @app.post("/ideas")

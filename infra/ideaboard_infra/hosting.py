@@ -11,8 +11,21 @@ from .settings import Settings
 SPA_REWRITE = "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>"
 
 
-def security_headers(region: str, domain: str | None = None) -> str:
+# Google Tag Manager and what its Google tags (GA4, Google Ads) load and send data to.
+# GTM's "Custom HTML" tags would need inline scripts, which the CSP does not allow: use Google's own tag types.
+GTM_SCRIPT_HOSTS = (
+    "https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net"
+)
+GTM_CONNECT_HOSTS = (
+    "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com "
+    "https://www.google.com https://googleads.g.doubleclick.net https://*.doubleclick.net"
+)
+
+
+def security_headers(region: str, domain: str | None = None, tag_manager: bool = False) -> str:
     """Amplify customHeaders: HSTS, no framing, no sniffing, and a strict CSP.
+
+    With `tag_manager`, the CSP also allows Google Tag Manager and the Google tags it loads.
 
     connect-src names this region's API Gateway and Cognito hosts rather than our exact URLs:
     the API and Cognito callbacks depend on the Amplify URL, so the exact URLs would make a cycle.
@@ -20,7 +33,7 @@ def security_headers(region: str, domain: str | None = None) -> str:
     csp = "; ".join(
         [
             "default-src 'self'",
-            "script-src 'self'",
+            "script-src 'self'" + (f" {GTM_SCRIPT_HOSTS}" if tag_manager else ""),
             # MUI/emotion inject <style> tags at runtime.
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob: https:",
@@ -28,8 +41,11 @@ def security_headers(region: str, domain: str | None = None) -> str:
             f"connect-src 'self' https://*.execute-api.{region}.amazonaws.com "
             f"https://*.auth.{region}.amazoncognito.com https://cognito-idp.{region}.amazonaws.com"
             # Sign-in at the site's own domain (auth.py, _custom_sign_in_domain).
-            + (f" https://auth.{domain}" if domain else ""),
-            "frame-src https://docs.google.com",
+            + (f" https://auth.{domain}" if domain else "")
+            + (f" {GTM_CONNECT_HOSTS}" if tag_manager else ""),
+            # Google Sheets embeds; Tag Manager's preview mode and Google Ads use frames on their own hosts.
+            "frame-src https://docs.google.com"
+            + (" https://www.googletagmanager.com https://td.doubleclick.net" if tag_manager else ""),
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'",
@@ -73,7 +89,7 @@ def create_app(
         description=f"{s.app_name} web app ({s.stage})",
         platform="WEB",
         custom_rules=rules,
-        custom_headers=security_headers(s.region, s.domain),
+        custom_headers=security_headers(s.region, s.domain, tag_manager=bool(s.gtm_id)),
     )
     branch = aws.amplify.Branch(
         f"{s.prefix}-web-branch",

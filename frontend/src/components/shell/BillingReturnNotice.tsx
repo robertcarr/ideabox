@@ -1,5 +1,6 @@
 import { Alert, Snackbar } from '@mui/material';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { trackPurchase } from '../../lib/analytics';
 
 type Outcome = 'done' | 'cancelled';
 
@@ -17,6 +18,11 @@ function readOutcome(): Outcome | null {
 /** A short note after Stripe's checkout: thanks, or that nothing was charged. */
 export function BillingReturnNotice() {
   const [outcome, setOutcome] = useState<Outcome | null>(readOutcome);
+  // Reported once: the checkout note is removed as it is read.
+  const paid = outcome === 'done';
+  useEffect(() => {
+    if (paid) trackPurchase();
+  }, [paid]);
   return (
     <Snackbar open={Boolean(outcome)} autoHideDuration={9000} onClose={() => setOutcome(null)} anchorOrigin={{ vertical: 'top', horizontal: 'center' }}>
       <Alert severity={outcome === 'done' ? 'success' : 'info'} onClose={() => setOutcome(null)} variant="filled">

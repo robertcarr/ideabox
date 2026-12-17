@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { FOUNDING_PLAN, FOUNDING_SEATS } from '../../config/plans';
 import { useDataApi } from '../../hooks/dataApi';
 import type { PlanInfo, PlanOverview } from '../../lib/dataApi';
+import { trackBeginCheckout } from '../../lib/analytics';
 import { ErrorState, LoadingState } from '../StateViews';
 
 const dayFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long' });
@@ -114,6 +115,10 @@ function Subscribe({ data }: { data: PlanOverview }) {
     }
   };
   const yearly = period === 'year';
+  const checkout = (plan: 'pro' | 'founding', info: PlanInfo) => {
+    trackBeginCheckout({ plan, interval: period, name: info.name, price: yearly ? info.priceYear : info.priceMonth });
+    return startCheckout(plan, period);
+  };
   const amount = (p: PlanInfo) => (yearly ? `US$${p.priceYear} a year` : `US$${p.priceMonth} a month`);
   const foundingLeft = data.foundingLeft ?? 0;
 
@@ -147,11 +152,11 @@ function Subscribe({ data }: { data: PlanOverview }) {
       </ToggleButtonGroup>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
         {foundingLeft > 0 && (
-          <Button variant="contained" loading={busy === 'founding'} disabled={Boolean(busy)} onClick={() => void go('founding', () => startCheckout('founding', period))}>
+          <Button variant="contained" loading={busy === 'founding'} disabled={Boolean(busy)} onClick={() => void go('founding', () => checkout('founding', FOUNDING_PLAN))}>
             Get Founding Pro: {amount(FOUNDING_PLAN)}
           </Button>
         )}
-        <Button variant={foundingLeft > 0 ? 'outlined' : 'contained'} loading={busy === 'pro'} disabled={Boolean(busy)} onClick={() => void go('pro', () => startCheckout('pro', period))}>
+        <Button variant={foundingLeft > 0 ? 'outlined' : 'contained'} loading={busy === 'pro'} disabled={Boolean(busy)} onClick={() => void go('pro', () => checkout('pro', pro))}>
           Get Pro: {amount(pro)}
         </Button>
       </Stack>

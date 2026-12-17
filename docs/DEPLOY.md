@@ -126,6 +126,30 @@ Prices come from `PLANS` in `plans.py`, under lookup keys `floatyard_<plan>_<int
 aws cognito-idp admin-add-user-to-group --user-pool-id <userPoolId> --username <email> --group-name platform-admins
 ```
 
+## Analytics (Google Tag Manager)
+
+The site loads Google Tag Manager when the stack has a container id: `ideaboard:gtmId` (prod: `GTM-5WJ9J93W`; dev has none, so dev traffic is not counted). `scripts/deploy_frontend.sh` builds it into the site as `VITE_GTM_ID`. The same setting adds GTM's and Google's tag hosts to the site's CSP. To change it, update `infra/Pulumi.<stage>.yaml`, then deploy the infrastructure and then the frontend.
+
+The site pushes these events to the data layer (`frontend/src/lib/analytics.ts`):
+
+| Event | When | Data |
+|---|---|---|
+| `page_view` | Homepage, Home or an idea desk shown | `page_path` (`/`, `/app/home`, `/app/idea`), `page_title`, `page_location` (campaign tags kept, sign-in codes removed) |
+| `sign_in_start` | A sign-in or sign-up button pressed | `cta_location` (`google` or `email`) |
+| `login` | Back from sign-in | none |
+| `sign_up` | A new account was set up (once per account; the API says when) | none |
+| `begin_checkout`, `purchase` | Stripe checkout started, and paid | GA4 `ecommerce` (USD list price, `item_id` such as `pro_month`) |
+
+No names, emails, user ids or idea content are sent. The admin area never loads GTM.
+
+What to set up in Tag Manager:
+- **Google tag (GA4), trigger Initialization – All Pages.** Set the configuration parameter `send_page_view` to `false`, so the site's own `page_view` events are the only page views.
+- **GA4 Event tag `page_view`.** Trigger: Custom Event `page_view`. Parameters `page_location`, `page_path` and `page_title` from Data Layer Variables.
+- **GA4 Event tags for `sign_up`, `login`, `sign_in_start`, `begin_checkout` and `purchase`.** Use a Custom Event trigger with the same name. For checkout and purchase, tick "Send Ecommerce data" (Data Layer).
+- **Google Ads (optional).** Add conversion tags on `sign_up` and `purchase`, or import those GA4 key events into Google Ads.
+
+Use Google's built-in tag types only: the CSP blocks "Custom HTML" tags and third-party scripts that are not Google's.
+
 ## Checks that run without AWS
 
 There is no hosted CI (decision D9). Run the checks locally before committing:

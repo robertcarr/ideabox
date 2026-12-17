@@ -21,6 +21,8 @@ def build(s: Settings) -> dict[str, pulumi.Input[str]]:
     api = create_api(s, key, table, auth, web_url, app_urls, create_email(s))
     return {
         "appName": s.app_name,
+        # Read by scripts/deploy_frontend.sh into VITE_GTM_ID; empty means no tracking.
+        "gtmId": s.gtm_id or "",
         "stage": s.stage,
         "region": s.region,
         "apiUrl": api.url,

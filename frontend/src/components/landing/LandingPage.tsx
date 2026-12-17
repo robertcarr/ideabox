@@ -4,6 +4,8 @@ import DashboardIcon from '@mui/icons-material/DashboardCustomizeOutlined';
 import GroupsIcon from '@mui/icons-material/GroupsOutlined';
 import LightbulbIcon from '@mui/icons-material/Lightbulb';
 import { Box, Button, Stack, Typography } from '@mui/material';
+import { useEffect } from 'react';
+import { trackPage } from '../../lib/analytics';
 import type { ReactNode } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { landing } from '../../theme/tokens';
@@ -98,6 +100,7 @@ const section = { maxWidth: landing.maxWidth, mx: 'auto', px: { xs: 2.5, md: 4 }
 /** The public homepage: what the product is, and a way in. */
 export function LandingPage() {
   const { status, signIn } = useAuth();
+  useEffect(() => trackPage('homepage'), []);
 
   return (
     <Box sx={{ bgcolor: 'background.default', minHeight: '100vh' }}>
