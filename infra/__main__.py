@@ -26,6 +26,7 @@ settings = Settings(
     ai_fallback_model=config.get("aiFallbackModel") or "",
     ai_daily_questions=config.get_int("aiDailyQuestions") or 50,
     domain=config.get("domain") or None,
+    signup_notify_email=config.get("signupNotifyEmail") or None,
 )
 
 for name, value in build(settings).items():

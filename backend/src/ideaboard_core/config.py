@@ -39,6 +39,10 @@ class Settings:
     app_url: str = ""
     stripe_secret_key_secret: str = ""
     stripe_webhook_secret_secret: str = ""
+    # Team emails (notifications.py): who hears about new accounts, the sender, and the user pool to look people up in.
+    signup_notify_to: str = ""
+    notify_from: str = ""
+    user_pool_id: str = ""
 
     @property
     def is_prod(self) -> bool:
@@ -66,4 +70,7 @@ def get_settings() -> Settings:
         app_url=os.environ.get("APP_URL", "").rstrip("/"),
         stripe_secret_key_secret=os.environ.get("STRIPE_SECRET_KEY_SECRET", ""),
         stripe_webhook_secret_secret=os.environ.get("STRIPE_WEBHOOK_SECRET_SECRET", ""),
+        signup_notify_to=os.environ.get("SIGNUP_NOTIFY_TO", ""),
+        notify_from=os.environ.get("NOTIFY_FROM", ""),
+        user_pool_id=os.environ.get("USER_POOL_ID", ""),
     )

@@ -33,11 +33,25 @@ describe('homepage', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const h2s = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(h2s).toEqual([
+      'Your whole idea on one desk',
       'Everything about an idea, in one place',
       'From spark to plan in three steps',
       'Simple pricing',
       'Your next big idea deserves a better home than a notes app.',
     ]);
+  });
+
+  it('shows the real app: the desk, the AI coach and a project plan, each described for screen readers', () => {
+    renderAt('/welcome');
+    const showcase = screen.getByRole('region', { name: 'Your whole idea on one desk' });
+    const shots = within(showcase).getAllByRole('img');
+    expect(shots.map((i) => i.getAttribute('src'))).toEqual(['/screens/desk.webp', '/screens/ai-panel.webp', '/screens/plan.webp']);
+    for (const img of shots) {
+      expect(img.getAttribute('alt')!.length).toBeGreaterThan(40);
+      expect(img).toHaveAttribute('loading', 'lazy');
+    }
+    expect(within(showcase).getByRole('heading', { level: 3, name: 'An AI coach on every card' })).toBeInTheDocument();
+    expect(within(showcase).getByRole('heading', { level: 3, name: 'Plan it on a timeline' })).toBeInTheDocument();
   });
 
   it('highlights the four main features and the three steps', () => {

@@ -11,6 +11,7 @@ import { HeroDesk } from './HeroDesk';
 import { brand } from '../../config/brand';
 import { TRIAL_DAYS } from '../../config/plans';
 import { Pricing } from './Pricing';
+import { Showcase } from './Showcase';
 
 const FEATURES: { icon: ReactNode; title: string; body: string }[] = [
   {
@@ -149,6 +150,8 @@ export function LandingPage() {
             <HeroDesk />
           </Box>
         </Stack>
+
+        <Showcase />
 
         {/* Features */}
         <Box component="section" aria-labelledby="features-title" sx={{ bgcolor: 'background.paper', borderBlock: 1, borderColor: 'desk.line', py: { xs: 8, md: 10 } }}>

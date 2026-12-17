@@ -15,8 +15,9 @@ config:
   # The site's own domain; its Route 53 zone is in this account. www.floatyard.net redirects to it.
   ideaboard:domain: floatyard.net
   ideaboard:aiProvider: anthropic
-  ideaboard:googleClientId: 202310758758-svvn8q4q70nidq69qvdgmoasplcj0ugo.apps.googleusercontent.com
+  ideaboard:googleClientId: 202310758758-fsngfgb3eunusovi9sf71biebt8a7br6.apps.googleusercontent.com
   ideaboard:googleClientSecret:
-    secure: v1:3wQ2BZTD0z4pXwUD:RQmL0NMNwEVnH+HdlpwpJtM40E6XdZ/FY30iV6+t+3tYjRiwiCHacPeXpw+QCUYYdl71
+    secure: v1:oojkOnJMlJNFSBBo:Q9KAMKLQjxgpspmTR/vB2M13xAKLYQcunOvpuBHoVfE/fHBzQ4FcmHYnGA83PWJJ8nWz
+  ideaboard:signupNotifyEmail: info@nullrabbit.com
 secretsprovider: awskms://alias/ideaboard-pulumi-secrets?region=us-west-2
 encryptedkey: AQICAHg+6hIljo6l2y4AnHF6KFCSIYljxiRa6BuIMQw47lLnSwHeo9GXIucT1gvfFFGhhxu3AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMwbKfTTTH2VZ8WG06AgEQgDsxiknYn8I29dWNdKmdEcJOnRifyRgis+/Nz2uPfBa469lIAl/QP9Sl/TAu6WtHsrjLgQ8EkEpeyPdMCw==

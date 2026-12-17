@@ -26,6 +26,7 @@ from ideaboard_core.desk_store import MAX_DESCRIPTION, DeskStore, VersionConflic
 from ideaboard_core.feedback_store import MAX_MESSAGE, FeedbackLimitReached, FeedbackStore
 from ideaboard_core.http import ApiError, create_router
 from ideaboard_core.items import ItemError
+from ideaboard_core.notifications import person_from_pool, send_email, signup_message
 from ideaboard_core.onboarding import ensure_onboarded
 from ideaboard_core.plans import PLANS, AiLimitReached, PlanStore
 from ideaboard_core.plugins import default_registry
@@ -238,12 +239,32 @@ def me() -> dict[str, Any]:
     }
 
 
+def _onboard(user: str) -> None:
+    """Sets up a new person's account on their first visit (demo idea, trial) and tells the team."""
+    settings = get_settings()
+    if ensure_onboarded(get_store(), user, settings.app_name) and settings.signup_notify_to:
+        _notify_signup(settings)
+
+
+def _notify_signup(settings: Any) -> None:
+    """Best-effort: a failure is logged, and the person's sign-in goes on."""
+    try:
+        claims = app.current_event.request_context.authorizer.jwt_claim or {}
+        username = str(claims.get("username") or claims.get("cognito:username") or claims.get("sub"))
+        person = person_from_pool(settings.user_pool_id, username) if settings.user_pool_id else {}
+        subject, text = signup_message(settings.app_name, settings.stage, person)
+        send_email(settings.notify_from, settings.signup_notify_to, subject, text)
+        logger.info("Sign-up email sent")
+    except Exception:
+        logger.exception("Sign-up email failed")
+
+
 @app.get("/dashboard")
 @tracer.capture_method
 def dashboard() -> dict[str, Any]:
     """Home in one call. The first call for a new person creates their demo idea."""
     user = _user()
-    ensure_onboarded(get_store(), user, get_settings().app_name)
+    _onboard(user)
     return get_store().dashboard(user)
 
 
@@ -251,7 +272,7 @@ def dashboard() -> dict[str, Any]:
 @tracer.capture_method
 def list_ideas() -> dict[str, Any]:
     user = _user()
-    ensure_onboarded(get_store(), user, get_settings().app_name)
+    _onboard(user)
     return {"ideas": get_store().list_idea_dicts(user)}
 
 
