@@ -49,6 +49,18 @@ ROUTES: list[tuple[str, bool]] = [
     ("POST /links/preview", True),
 ]
 
+# The admin area (M6): served by the `admin` Lambda, which also checks the platform-admins group.
+ADMIN_ROUTES: list[str] = [
+    "GET /admin/overview",
+    "GET /admin/backend",
+    "GET /admin/backend/routes",
+    "GET /admin/users",
+    "GET /admin/feedback",
+    "PUT /admin/users/{userId}/access",
+    "PUT /admin/users/{userId}/admin",
+    "PUT /admin/users/{userId}/plan",
+]
+
 
 @dataclass
 class Api:
@@ -244,16 +256,19 @@ def create_api(
     )
     target = integration.id.apply(lambda i: f"integrations/{i}")
 
-    for route_key, signed_in in ROUTES:
+    def route(route_key: str, signed_in: bool, route_target: pulumi.Input[str]) -> None:
         slug = route_key.replace(" ", "-").replace("/", "").replace("{", "").replace("}", "").replace("+", "").lower()
         aws.apigatewayv2.Route(
             f"{s.prefix}-route-{slug}",
             api_id=http.id,
             route_key=route_key,
-            target=target,
+            target=route_target,
             authorization_type="JWT" if signed_in else "NONE",
             authorizer_id=authorizer.id if signed_in else None,
         )
+
+    for route_key, signed_in in ROUTES:
+        route(route_key, signed_in, target)
 
     access_logs = aws.cloudwatch.LogGroup(
         f"{s.prefix}-http-access-logs",
@@ -295,6 +310,24 @@ def create_api(
         function=function.name,
         principal="apigateway.amazonaws.com",
         source_arn=http.execution_arn.apply(lambda arn: f"{arn}/*/*"),
+    )
+
+    admin = _admin_function(s, key=key, layer=layer, table=table, auth=auth, http=http, access_logs=access_logs)
+    admin_integration = aws.apigatewayv2.Integration(
+        f"{s.prefix}-admin-integration",
+        api_id=http.id,
+        integration_type="AWS_PROXY",
+        integration_uri=admin.arn,
+        payload_format_version="2.0",
+    )
+    for route_key in ADMIN_ROUTES:
+        route(route_key, True, admin_integration.id.apply(lambda i: f"integrations/{i}"))
+    aws.lambda_.Permission(
+        f"{s.prefix}-admin-invoke",
+        action="lambda:InvokeFunction",
+        function=admin.name,
+        principal="apigateway.amazonaws.com",
+        source_arn=http.execution_arn.apply(lambda arn: f"{arn}/*/*/admin/*"),
     )
 
     return Api(
@@ -406,6 +439,82 @@ def _function(
         logging_config=aws.lambda_.FunctionLoggingConfigArgs(log_format="JSON", log_group=log_group.name),
         environment=aws.lambda_.FunctionEnvironmentArgs(variables=env),
         opts=pulumi.ResourceOptions(depends_on=[log_group]),
+    )
+
+
+def _admin_function(
+    s: Settings,
+    *,
+    key: aws.kms.Key,
+    layer: aws.lambda_.LayerVersion,
+    table: aws.dynamodb.Table,
+    auth: Auth,
+    http: aws.apigatewayv2.Api,
+    access_logs: aws.cloudwatch.LogGroup,
+) -> aws.lambda_.Function:
+    """The admin area's API. The only function that may scan the table, manage users in Cognito and
+    read CloudWatch; it checks the platform-admins group on every request."""
+    watched = [f"{s.prefix}-{n}" for n in ("api", "assistant", "admin")]
+    log_groups = [f"arn:aws:logs:{s.region}:{s.account_id}:log-group:/aws/lambda/{f}" for f in watched]
+    model, fallback_model = s.models
+    return _function(
+        s,
+        "admin",
+        key=key,
+        layer=layer,
+        table=table,
+        statements=[
+            {
+                "Effect": "Allow",
+                "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:PutItem",
+                    "dynamodb:DeleteItem",
+                    "dynamodb:Query",
+                    "dynamodb:Scan",
+                ],
+                "Resource": ["{table}"],
+            },
+            {
+                "Effect": "Allow",
+                "Action": [
+                    "cognito-idp:ListUsers",
+                    "cognito-idp:ListUsersInGroup",
+                    "cognito-idp:AdminDisableUser",
+                    "cognito-idp:AdminEnableUser",
+                    "cognito-idp:AdminUserGlobalSignOut",
+                    "cognito-idp:AdminAddUserToGroup",
+                    "cognito-idp:AdminRemoveUserFromGroup",
+                ],
+                "Resource": auth.pool.arn,
+            },
+            # Read-only, and CloudWatch has no resource-level control for reading metrics.
+            {"Effect": "Allow", "Action": ["cloudwatch:GetMetricData"], "Resource": "*"},
+            {
+                "Effect": "Allow",
+                "Action": ["logs:FilterLogEvents", "logs:StartQuery"],
+                "Resource": [*[f"{g}:*" for g in log_groups], access_logs.arn.apply(lambda a: f"{a}:*")],
+            },
+            {"Effect": "Allow", "Action": ["logs:GetQueryResults", "logs:StopQuery"], "Resource": "*"},
+        ],
+        env={
+            "STAGE": s.stage,
+            "APP_NAME": s.app_name,
+            "TABLE_NAME": table.name,
+            "POWERTOOLS_LOG_LEVEL": "INFO",
+            "POWERTOOLS_SERVICE_NAME": "admin",
+            "USER_POOL_ID": auth.pool.id,
+            "HTTP_API_ID": http.id,
+            "ACCESS_LOG_GROUP": access_logs.name,
+            "MONITORED_FUNCTIONS": ",".join(watched),
+            # Shown on the backend tab (the admin Lambda never calls the model).
+            "AI_PROVIDER": s.ai_provider,
+            "AI_MODEL": model,
+            "AI_FALLBACK_MODEL": fallback_model,
+            "AI_DAILY_QUESTIONS": str(s.ai_daily_questions),
+        },
+        memory=1024,
+        timeout=29,
     )
 
 

@@ -167,5 +167,23 @@ export const landing = {
   heroDesk: { width: 560, height: 440 },
 } as const;
 
+/**
+ * Admin charts. One series: the accent teal (bars), with the de-emphasis step for sparklines.
+ * Account states (the plan-mix bar), in this fixed order. Validated with the dataviz skill's script
+ * (light, on white): all checks pass; worst adjacent colorblind ΔE 17.0. Three sit below 3:1 against
+ * white, so the bar always prints its shares, has a legend and a table view.
+ */
+export const chartColors = {
+  series: colors.accent,
+  seriesMuted: '#6F958B',
+  grid: '#E3E8E5',
+  states: {
+    paid: '#00a888',
+    comped: '#257de0',
+    trial: '#f2a600',
+    free: '#ee7fac',
+  },
+} as const;
+
 export type StickyColor = keyof typeof stickyColors;
 export type IdeaColor = keyof typeof ideaColors;

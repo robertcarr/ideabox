@@ -21,7 +21,8 @@ Also on dev and `main` as of 2026-12-10: Google sign-in; a target date per idea 
 | M3 Accounts, sharing, live updates | Not started |
 | M4 AI | First slice deployed (Home assistant on Claude). Next: suggestions, desk assistant and item analysis on Claude |
 | M5 Subscriptions | Started: Free and Pro plans with AI allowances, a 7-day Pro trial, Plan & usage screen, `scripts/set_plan.sh` ([DEPLOY.md](DEPLOY.md), *Plans and AI allowances*). Open: payment (Stripe) |
-| M6 Admin, M7 Launch | Not started |
+| M6 Admin | Built on `feature/admin` (2026-12-17), not deployed: /admin with Overview, Backend, People and Support tabs ([DEPLOY.md](DEPLOY.md), *The admin area*). Admin: carrenator@gmail.com, once added with `scripts/set_admin.sh` |
+| M7 Launch | Not started |
 
 Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decisions D1–D12 are in its *Decisions* table.
 

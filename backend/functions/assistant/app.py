@@ -21,6 +21,7 @@ from ideaboard_core.desk_store import DeskStore
 from ideaboard_core.link_preview import preview
 from ideaboard_core.plugins import default_registry
 from ideaboard_core.plugins.base import ToolContext
+from ideaboard_core.usage_stats import UsageStats
 from ideaboard_core.web_page import PageError
 
 logger = Logger(service="assistant")
@@ -34,6 +35,19 @@ def get_stores() -> tuple[DeskStore, AssistantStore, PromptStore]:
         AssistantStore(settings.table_name),
         PromptStore(settings.table_name),
     )
+
+
+@lru_cache(maxsize=1)
+def get_usage() -> UsageStats:
+    return UsageStats(get_settings().table_name)
+
+
+def _count(kind: str, usage: dict[str, Any] | None, ok: bool) -> None:
+    """Adds the model request to the day's totals for the admin area; never fails the answer."""
+    try:
+        get_usage().record_ai(kind, usage, ok=ok)  # type: ignore[arg-type]
+    except Exception:
+        logger.exception("Could not record AI usage")
 
 
 @lru_cache(maxsize=1)
@@ -86,11 +100,13 @@ def run(event: dict[str, Any], client: Any) -> str:
             )
     except Exception:
         logger.exception("Answering failed", extra={"questionId": question_id})
+        _count("question", None, ok=False)
         questions.set_status(
             user_id, question_id, "error", error="The assistant could not answer just now. Please try again."
         )
         return "error"
     logger.info("Answered", extra={"questionId": question_id, "usage": answer.usage})
+    _count("question", answer.usage, ok=True)
     questions.set_status(
         user_id,
         question_id,
@@ -111,7 +127,14 @@ def handler(event: dict[str, Any], context: LambdaContext) -> dict[str, Any]:
 def link_preview(event: dict[str, Any], client: Any) -> dict[str, Any]:
     """A link card's preview, for the API Lambda (which waits for it): {"preview": ...} or {"error": message}."""
     try:
-        return {"preview": preview(str(event["url"]), client, get_settings().ai_model)}
+        return {
+            "preview": preview(
+                str(event["url"]),
+                client,
+                get_settings().ai_model,
+                on_usage=lambda usage, ok: _count("preview", usage, ok),
+            )
+        }
     except PageError as err:
         logger.info("Link preview: page not readable", extra={"reason": str(err)})
         return {"error": str(err)}

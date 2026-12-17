@@ -32,6 +32,7 @@ from ideaboard_core.plans import PLANS, AiLimitReached, PlanStore
 from ideaboard_core.plugins import default_registry
 from ideaboard_core.quick_questions import QuickQuestions, QuickQuestionStore, TourStore
 from ideaboard_core.repository import NotFound
+from ideaboard_core.usage_stats import UsageStats
 
 logger = Logger(service="api")
 tracer = Tracer(service="api")
@@ -101,6 +102,22 @@ def get_prompts() -> PromptStore:
 @lru_cache(maxsize=1)
 def get_feedback() -> FeedbackStore:
     return FeedbackStore(get_settings().table_name)
+
+
+@lru_cache(maxsize=1)
+def get_usage() -> UsageStats:
+    return UsageStats(get_settings().table_name)
+
+
+def _record_active(event: dict[str, Any]) -> None:
+    """Counts the caller as active today, for the admin area. Best-effort: never fails the request."""
+    claims = ((event.get("requestContext") or {}).get("authorizer") or {}).get("jwt", {}).get("claims") or {}
+    if not claims.get("sub") or not get_settings().table_name:
+        return
+    try:
+        get_usage().record_active(str(claims["sub"]))
+    except Exception:
+        logger.exception("Could not record activity")
 
 
 @lru_cache(maxsize=1)
@@ -591,4 +608,5 @@ def get_question(question_id: str) -> dict[str, Any]:
 @logger.inject_lambda_context(correlation_id_path=correlation_paths.API_GATEWAY_HTTP)
 @tracer.capture_lambda_handler
 def handler(event: dict[str, Any], context: LambdaContext) -> dict[str, Any]:
+    _record_active(event)
     return app.resolve(event, context)

@@ -1,5 +1,7 @@
 import { Box, CssBaseline, ThemeProvider } from '@mui/material';
 import { useState } from 'react';
+import { AdminApp } from './components/admin/AdminApp';
+import { isAdminPath } from './components/admin/paths';
 import { AuthGate, AuthProvider } from './components/auth/AuthProvider';
 import { HomeView } from './components/home/HomeView';
 import { IdeaView } from './components/IdeaView';
@@ -19,9 +21,7 @@ export default function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <AuthProvider>
-        <AuthGate>
-          <Workspace />
-        </AuthGate>
+        <AuthGate>{isAdminPath() ? <AdminApp /> : <Workspace />}</AuthGate>
       </AuthProvider>
     </ThemeProvider>
   );
