@@ -9,6 +9,7 @@
 import type { AiProfile, TourState } from './api';
 import type { QuickQuestionSettings } from './quickQuestions';
 import type { AssistantReply, DataApi, Dashboard, LinkPreview, PlanOverview } from './dataApi';
+import { trackSignUp } from './analytics';
 import type { ApiClient } from './http';
 import type { DeskItem, ID, Idea } from './types';
 
@@ -57,7 +58,11 @@ export function createRemoteApi(request: ApiClient): DataApi {
 
   return {
     mode: 'remote',
-    listIdeas: async () => (await request<{ ideas: Idea[] }>('/ideas')).ideas,
+    listIdeas: async () => {
+      const res = await request<{ ideas: Idea[]; newAccount?: boolean }>('/ideas');
+      if (res.newAccount) trackSignUp();
+      return res.ideas;
+    },
     createIdea: async (title) => (await request<{ idea: Idea }>('/ideas', json('POST', { title }))).idea,
     // An undefined priority means "clear it": send null, which JSON keeps.
     updateIdea: async (id, patch) => (await request<{ idea: Idea }>(`/ideas/${path(id)}`, json('PATCH', toWire(patch)))).idea,
@@ -109,7 +114,8 @@ export function createRemoteApi(request: ApiClient): DataApi {
       await request('/feedback', json('POST', input));
     },
     dashboard: async (): Promise<Dashboard> => {
-      const d = await request<Omit<Dashboard, 'items'> & { items: WireItem[] }>('/dashboard');
+      const { newAccount, ...d } = await request<Omit<Dashboard, 'items'> & { items: WireItem[]; newAccount?: boolean }>('/dashboard');
+      if (newAccount) trackSignUp();
       return { ...d, items: d.items.map(fromWire) };
     },
   };

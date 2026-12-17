@@ -1,5 +1,6 @@
 import { Box, CssBaseline, ThemeProvider } from '@mui/material';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { trackPage } from './lib/analytics';
 import { AuthGate, AuthProvider } from './components/auth/AuthProvider';
 import { HomeView } from './components/home/HomeView';
 import { IdeaView } from './components/IdeaView';
@@ -34,6 +35,11 @@ function Workspace() {
   // Until someone picks a tab, open the first idea's desk.
   const active = selected ?? ideas[0]?.id ?? HOME;
   const idea = ideas.find((i) => i.id === active);
+  // Analytics sees only which kind of page this is, never which idea.
+  const page = status === 'ready' ? (idea ? 'app-idea' : 'app-home') : null;
+  useEffect(() => {
+    if (page) trackPage(page);
+  }, [page, active]);
 
   return (
     // "Take the tour" from Home opens the first idea's desk, where the tour points.

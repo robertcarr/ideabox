@@ -38,6 +38,8 @@ class Settings:
     domain: str | None = None
     # Who is emailed about every new account (needs a domain to send from); None: no emails.
     signup_notify_email: str | None = None
+    # Google Tag Manager container (e.g. GTM-XXXXXXX) loaded by the site; None: no tracking.
+    gtm_id: str | None = None
 
     @property
     def dev_origins(self) -> list[str]:

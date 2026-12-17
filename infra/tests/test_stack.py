@@ -335,6 +335,21 @@ def test_spa_hosting_rewrites_routes_and_sends_security_headers():
     assert branch["enableAutoBuild"] is False
 
 
+def test_csp_allows_tag_manager_only_when_a_container_is_set():
+    import json
+
+    def csp(**kw) -> str:
+        headers = json.loads(one(synth(**kw), "aws:amplify/app:App")["customHeaders"])["customHeaders"][0]["headers"]
+        return next(h["value"] for h in headers if h["key"] == "Content-Security-Policy")
+
+    assert "googletagmanager" not in csp()
+    with_gtm = csp(gtm_id="GTM-TEST")
+    script_src = next(d for d in with_gtm.split("; ") if d.startswith("script-src"))
+    assert "https://www.googletagmanager.com" in script_src
+    assert "'unsafe-inline'" not in script_src
+    assert "https://*.google-analytics.com" in next(d for d in with_gtm.split("; ") if d.startswith("connect-src"))
+
+
 # ---- Product name ---------------------------------------------------------------------
 
 

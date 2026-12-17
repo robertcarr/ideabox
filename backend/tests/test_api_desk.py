@@ -122,3 +122,13 @@ def test_an_idea_gets_a_target_date_that_can_be_changed_and_cleared(api):
     assert "targetDate" not in cleared
     listed = req(api, "GET", "/ideas")[1]["ideas"]
     assert "targetDate" not in next(i for i in listed if i["id"] == idea["id"])
+
+
+def test_only_the_request_that_sets_up_an_account_reports_it(api):
+    """The site sends one analytics sign-up for a new account, on the call that created it."""
+    _, body = req(api, "GET", "/ideas", who=SAM)
+    assert body["newAccount"] is True
+    _, body = req(api, "GET", "/ideas", who=SAM)
+    assert "newAccount" not in body
+    _, body = req(api, "GET", "/dashboard", who=SAM)
+    assert "newAccount" not in body

@@ -19,5 +19,7 @@ config:
   ideaboard:googleClientSecret:
     secure: v1:oojkOnJMlJNFSBBo:Q9KAMKLQjxgpspmTR/vB2M13xAKLYQcunOvpuBHoVfE/fHBzQ4FcmHYnGA83PWJJ8nWz
   ideaboard:signupNotifyEmail: info@nullrabbit.com
+  # Google Tag Manager container for analytics (GA4 and ad conversions are set up inside GTM).
+  ideaboard:gtmId: GTM-5WJ9J93W
 secretsprovider: awskms://alias/ideaboard-pulumi-secrets?region=us-west-2
 encryptedkey: AQICAHg+6hIljo6l2y4AnHF6KFCSIYljxiRa6BuIMQw47lLnSwHeo9GXIucT1gvfFFGhhxu3AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMwbKfTTTH2VZ8WG06AgEQgDsxiknYn8I29dWNdKmdEcJOnRifyRgis+/Nz2uPfBa469lIAl/QP9Sl/TAu6WtHsrjLgQ8EkEpeyPdMCw==
