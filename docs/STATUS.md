@@ -3,7 +3,7 @@
 Last updated: **2026-12-16**. `main` is deployed to dev, same code (2026-12-16), including the Project plan card (a Gantt chart with SVAR React Gantt). It has: link cards read their page for a picture and an AI summary; Settings (account menu) with Quick questions and AI coach tabs, and people's own quick questions on cards. Also in `main`: Floatyard name, Claude Haiku 5.5 on Anthropic's API, and the desk assistant bar on the model (desk and item questions checked on dev 2026-12-16).
 Update this page whenever a milestone moves or something is deployed.
 
-**2026-12-17:** prod has Google Tag Manager analytics (`GTM-5WJ9J93W`; GA4 `G-TS8TTNXT5G` collecting), deployed from `feature/analytics` ([DEPLOY.md](DEPLOY.md), *Analytics*). The admin area is on `feature/admin`, not yet deployed. Neither branch is merged to `main` yet.
+**2026-12-17:** prod has Google Tag Manager analytics (`GTM-5WJ9J93W`; GA4 `G-TS8TTNXT5G` collecting), now on `main` ([DEPLOY.md](DEPLOY.md), *Analytics*). The admin area is merged to `main` but not yet deployed.
 
 ## In one paragraph
 
@@ -23,7 +23,8 @@ Also on dev and `main` as of 2026-12-10: Google sign-in; a target date per idea 
 | M3 Accounts, sharing, live updates | Not started |
 | M4 AI | First slice deployed (Home assistant on Claude). Next: suggestions, desk assistant and item analysis on Claude |
 | M5 Subscriptions | Started: Free and Pro plans with AI allowances, a 7-day Pro trial, Plan & usage screen, `scripts/set_plan.sh` ([DEPLOY.md](DEPLOY.md), *Plans and AI allowances*). Open: payment (Stripe) |
-| M6 Admin, M7 Launch | Not started |
+| M6 Admin | Built and on `main` (2026-12-17), not deployed: /admin with Overview, Backend, People and Support tabs ([DEPLOY.md](DEPLOY.md), *The admin area*). Admin: carrenator@gmail.com, once added with `scripts/set_admin.sh` |
+| M7 Launch | Not started |
 
 Details and checklists: [MVP_PLAN.md](MVP_PLAN.md) section 13, *Progress*. Decisions D1–D12 are in its *Decisions* table.
 

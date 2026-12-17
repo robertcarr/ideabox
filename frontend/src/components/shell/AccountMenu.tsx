@@ -45,6 +45,11 @@ export function AccountMenu() {
           Take the tour
         </MenuItem>
         {hasPlans && <MenuItem onClick={open(setPlanOpen)}>Plan & usage</MenuItem>}
+        {user.isAdmin && (
+          <MenuItem component="a" href="/admin">
+            Admin
+          </MenuItem>
+        )}
         <MenuItem
           onClick={() => {
             setAnchor(null);

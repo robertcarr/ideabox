@@ -3,6 +3,7 @@
  * Tokens are kept in sessionStorage, so they do not outlive the browser tab session.
  */
 import { UserManager, WebStorageStateStore, type User } from 'oidc-client-ts';
+import { isAdminToken } from './adminApi';
 import { CALLBACK_PATH, type AuthConfig } from './authConfig';
 
 export interface SignedInUser {
@@ -10,6 +11,8 @@ export interface SignedInUser {
   name: string;
   email: string;
   picture?: string;
+  /** In the platform-admins group (from the access token): shows the admin area. The admin API checks for itself. */
+  isAdmin?: boolean;
 }
 
 export function createUserManager(config: AuthConfig, origin: string = window.location.origin): UserManager {
@@ -33,6 +36,7 @@ export function toSignedInUser(user: User): SignedInUser {
     email,
     name: (typeof p.name === 'string' && p.name) || email || 'You',
     picture: typeof p.picture === 'string' ? p.picture : undefined,
+    isAdmin: isAdminToken(user.access_token),
   };
 }
 

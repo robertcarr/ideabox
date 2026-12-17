@@ -120,10 +120,27 @@ Setting up a stage's Stripe account (dev uses **test mode**):
 
 Prices come from `PLANS` in `plans.py`, under lookup keys `floatyard_<plan>_<interval>`; change an amount there and run step 3 again. Test cards: `4242 4242 4242 4242`, any future date and CVC.
 
-## Making someone a platform admin
+## The admin area (/admin)
+
+Members of the `platform-admins` Cognito group see **Admin** in the account menu, which opens `/admin`:
+- **Overview:** sign-ups, ARR (list prices), paid vs. free, sign-ins, active people, model calls and tokens, errors, support messages, plan mix and widgets in use.
+- **Backend:** alerts, API and Lambda performance, DynamoDB, email (SES), recent error lines, and requests per route.
+- **People:** every account with its plan and usage. Give or remove comped Pro, turn sign-in off or on (signs them out everywhere; an open session can last up to an hour), and add or remove admins.
+- **Support:** messages sent with the feedback button.
+
+It is served by its own `admin` Lambda (`backend/functions/admin`). Only that function may scan the table, manage users in Cognito and read CloudWatch, and it checks the group on every request.
+
+Where the numbers come from:
+- **Active people and AI tokens per day:** counted from the deploy that added them on (`usage_stats.py`).
+- **Sign-ins:** Cognito's own CloudWatch metrics.
+- **People, plans, revenue and widgets:** a scan of the table, cached for 5 minutes. Fine while the table is small.
+
+Adding an admin (they must have signed in once; they see the change after signing in again):
 
 ```bash
-aws cognito-idp admin-add-user-to-group --user-pool-id <userPoolId> --username <email> --group-name platform-admins
+AWS_PROFILE=ideabox-dev scripts/set_admin.sh add someone@example.com
+IDEABOARD_STAGE=prod AWS_PROFILE=ideabox-prod scripts/set_admin.sh add someone@example.com
+scripts/set_admin.sh list     # remove: scripts/set_admin.sh remove EMAIL
 ```
 
 ## Analytics (Google Tag Manager)

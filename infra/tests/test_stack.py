@@ -205,7 +205,7 @@ def policy_of(resources, fn: str) -> dict:
 
 def test_lambdas_run_on_arm64_with_tracing_encrypted_env_and_json_logs():
     fns = lambdas(synth())
-    assert set(fns) == {"ideaboard-dev-api", "ideaboard-dev-assistant"}
+    assert set(fns) == {"ideaboard-dev-api", "ideaboard-dev-assistant", "ideaboard-dev-admin"}
     for fn in fns.values():
         assert fn["architectures"] == ["arm64"]
         assert fn["runtime"] == "python3.12"
@@ -294,18 +294,45 @@ def test_converse_permissions_follow_the_model_id():
     ]
 
 
+# Read-only actions that AWS cannot limit to a resource: only these may use "*".
+NO_RESOURCE_LEVEL = {"cloudwatch:GetMetricData", "logs:GetQueryResults", "logs:StopQuery"}
+
+
 def test_lambda_roles_have_no_wildcard_resources():
     import json
 
     for policy in (json.loads(r.inputs["policy"]) for r in of_type(synth(), "aws:iam/rolePolicy:RolePolicy")):
         for statement in policy["Statement"]:
             resources = statement["Resource"] if isinstance(statement["Resource"], list) else [statement["Resource"]]
-            assert "*" not in resources
+            if "*" in resources:
+                assert set(statement["Action"]) <= NO_RESOURCE_LEVEL
+
+
+def test_only_the_admin_function_may_scan_the_table_and_manage_users():
+    import json
+
+    policies = [json.loads(r.inputs["policy"]) for r in of_type(synth(), "aws:iam/rolePolicy:RolePolicy")]
+    scanners = [p for p in policies if any("dynamodb:Scan" in st["Action"] for st in p["Statement"])]
+    managers = [p for p in policies if any("cognito-idp:AdminDisableUser" in st["Action"] for st in p["Statement"])]
+    assert len(scanners) == len(managers) == 1
+    assert scanners == managers
+
+
+def test_admin_routes_need_sign_in_and_go_to_the_admin_function():
+    resources = synth()
+    routes = [r.inputs for r in of_type(resources, "aws:apigatewayv2/route:Route")]
+    admin_routes = [r for r in routes if " /admin/" in r["routeKey"]]
+    assert len(admin_routes) == 8
+    assert all(r["authorizationType"] == "JWT" for r in admin_routes)
+    assert len({r["target"] for r in admin_routes}) == 1
+    assert {r["target"] for r in admin_routes}.isdisjoint(
+        r["target"] for r in routes if " /admin/" not in r["routeKey"]
+    )
 
 
 def test_every_log_group_is_encrypted_with_retention():
     groups = of_type(synth(), "aws:cloudwatch/logGroup:LogGroup")
-    assert len(groups) == 3  # api, assistant, API Gateway access logs
+    assert len(groups) == 4  # api, assistant, admin, API Gateway access logs
     for g in groups:
         assert g.inputs["kmsKeyId"].startswith("arn:")
         assert g.inputs["retentionInDays"] == 30
