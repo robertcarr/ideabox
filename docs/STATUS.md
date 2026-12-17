@@ -3,6 +3,8 @@
 Last updated: **2026-12-16**. `main` is deployed to dev, same code (2026-12-16), including the Project plan card (a Gantt chart with SVAR React Gantt). It has: link cards read their page for a picture and an AI summary; Settings (account menu) with Quick questions and AI coach tabs, and people's own quick questions on cards. Also in `main`: Floatyard name, Claude Haiku 5.5 on Anthropic's API, and the desk assistant bar on the model (desk and item questions checked on dev 2026-12-16).
 Update this page whenever a milestone moves or something is deployed.
 
+**2026-12-17:** prod has Google Tag Manager analytics (`GTM-5WJ9J93W`; GA4 `G-TS8TTNXT5G` collecting), deployed from `feature/analytics` ([DEPLOY.md](DEPLOY.md), *Analytics*). The admin area is on `feature/admin`, not yet deployed. Neither branch is merged to `main` yet.
+
 ## In one paragraph
 
 The Desk prototype became a deployed app on the dev AWS account.
